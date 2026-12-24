@@ -4,6 +4,41 @@
   height: 610px;
   pointer-events: none;
 }
+.girl image { pointer-events: none; }
+.girl svg { pointer-events: auto; touch-action: none; }
+.worn { cursor: grab; pointer-events: bounding-box; }
+.worn-ring { fill: rgb(255 255 255 / 0.18); stroke: #a07fd6; stroke-width: 4; stroke-dasharray: 10 8; }
+.worn-tools {
+  bottom: 8px;
+  width: 452px;
+  padding: 8px 10px;
+  border-radius: 34px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 4px 10px rgb(20 90 100 / 0.3);
+}
+.worn-row { display: flex; justify-content: space-between; gap: 6px; }
+.worn-row .chunky { width: 104px; height: 76px; }
+.worn-row.colours { margin-top: 4px; }
+.worn-colour { flex: 1; height: 58px; display: grid; place-items: center; }
+.worn-colour i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #d3c7e6; }
+.worn-colour[aria-pressed="true"] i { box-shadow: 0 0 0 5px #a07fd6; }
+.wide .worn-tools { width: 640px; margin-left: -94px; }
+.wide .worn-row .chunky { width: 150px; height: 100px; }
+.wide .worn-colour i { width: 50px; height: 50px; }
+.made-pill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  border: 4px solid #eefaf7;
+  border-radius: 24px;
+  background: linear-gradient(#8ad6d0, #74c8c3);
+  overflow: hidden;
+}
+.made-pill i { width: 90px; height: 100%; flex: none; display: grid; place-items: center; background: #fdf9ee; border-radius: 0 18px 18px 0; }
+.made-pill svg { width: 62px; height: 62px; }
+.made-pill b { flex: 1; text-align: center; color: #fff; font-size: 27px; font-weight: 700; text-shadow: 0 2px 2px rgb(20 90 100 / 0.55); }
+.pill[aria-expanded="true"] .made-pill { background: linear-gradient(#c5b1ec, #b59fe2); }
 .girl svg {
   width: 528px;
   height: 604px;
@@ -116,16 +151,25 @@
 }
 .sections button {
   flex: 1;
-  height: 80px;
-  display: grid;
-  place-items: center;
+  min-width: 0;
+  height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #5d4b8c;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
   border: 3px solid #e4dcc9;
   border-radius: 14px;
   background: #fffdf6;
   overflow: hidden;
 }
 .sections button[aria-pressed="true"] { border-color: #a07fd6; box-shadow: 0 0 0 3px #d9c8f3; }
-.sections img { height: 68px; mix-blend-mode: multiply; }
+.wide .sections button { height: 112px; font-size: 24px; }
+.wide .sections img { height: 68px; }
+.sections img { height: 56px; mix-blend-mode: multiply; }
 .scroll-area { position: relative; flex: 1; min-height: 0; display: flex; }
 .scroll-panel .side-scroll { padding: 10px 40px 24px 0; }
 .scroll-panel .scroll-track { right: 2px; top: 10px; bottom: 6px; width: 19px; background: #e4e0d2; border-color: #d8d2bf; }

@@ -45,7 +45,8 @@ test("two fingers pinch to zoom without painting", async ({ page }) => {
   await expect(page.locator(".filled")).toHaveCount(0);
 });
 
-test("wrong colour wobbles; filling every region finishes the picture", async ({ page }) => {
+for (const [device, width, height] of [["iPad", 1080, 750], ["iPhone", 874, 402]] as const) test(`wrong colour wobbles; every colour paints and finishes the picture on ${device}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
   const id = "rainbow-friends";
   const picture = JSON.parse(readFileSync(`src/games/paint-by-numbers/data/pictures/${id}.json`, "utf8"));
   await page.goto(`#/paint-by-numbers/${id}`);
@@ -63,6 +64,20 @@ test("wrong colour wobbles; filling every region finishes the picture", async ({
   }
   await button(page, "Done").tap();
   await expect(page.getByRole("button", { name: "Rainbow Friends, finished, play again" })).toBeVisible();
+});
+
+test("on a phone every number of every picture is in reach, with nothing on top of it", async ({ page }) => {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.goto("#/paint-by-numbers");
+  await expect(page.locator(".level-card")).toHaveCount(25);
+  const ids: string[] = JSON.parse(readFileSync("src/games/paint-by-numbers/data/index.json", "utf8")).filter((x: { blank?: boolean }) => !x.blank).map((x: { id: string }) => x.id);
+  for (const id of ids) {
+    await page.evaluate((hash) => { location.hash = hash; }, `#/paint-by-numbers/${id}`);
+    const first = JSON.parse(readFileSync(`src/games/paint-by-numbers/data/pictures/${id}.json`, "utf8"));
+    await expect(page.locator("[data-region]"), id).toHaveCount(first.regions.length);
+    const hidden = await page.evaluate(() => [...document.querySelectorAll(".region-number")].filter((t) => { const r = t.getBoundingClientRect(); return !document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[data-testid=picture]"); }).map((t) => t.textContent));
+    expect(hidden, id).toEqual([]);
+  }
 });
 
 test("a free painting hangs in My House, rooms slide, and it is still there after reopening", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { icon } from "../../../shared/art/icons";
-import { circle, edge, group } from "../../../shared/art/svg";
+import { circle, edge, group, heartPath } from "../../../shared/art/svg";
 
 export const HAIR_ZONES = ["base", "bangs", "streaks", "tips", "underlayer"] as const;
 export type HairZone = (typeof HAIR_ZONES)[number];
@@ -82,6 +82,32 @@ const WAVY_BACK: Tress = {
   strands: "M56 250C70 320 34 360 46 420S30 480 50 510M84 280C96 350 62 400 76 460T72 516M434 250C420 320 456 360 444 420S460 480 440 510M406 280C394 350 428 400 414 460T418 516",
   tips: [330, 440],
 };
+/** A round, fluffy puff with a curly edge. */
+const puff = (x: number, y: number, r: number): Tress => {
+  const n = 10;
+  const at = (i: number, k = 1) => [x + r * k * Math.cos((i * 2 * Math.PI) / n), y + r * k * Math.sin((i * 2 * Math.PI) / n)];
+  const p = (i: number) => at(i).map((v) => v.toFixed(1)).join(" ");
+  return { d: `M${p(0)}${Array.from({ length: n }, (_, i) => `A${(r * 0.36).toFixed(1)} ${(r * 0.36).toFixed(1)} 0 0 1 ${p(i + 1)}`).join("")}Z`, strands: [0.5, 2.5, 4.5, 6.5, 8.5].map((i) => { const [cx, cy] = at(i, 0.62); return curl(cx, cy, r * 0.27); }).join("") + curl(x, y, r * 0.25), shine: `M${(x - r * 0.8).toFixed(1)} ${(y - r * 0.4).toFixed(1)}Q${(x - r * 0.62).toFixed(1)} ${(y - r * 0.78).toFixed(1)} ${(x - r * 0.24).toFixed(1)} ${(y - r * 0.9).toFixed(1)}`, tips: [y, y + r] };
+};
+/** One springy ringlet: a ribbon of hair that winds down to a point. */
+const ringlet = (x: number, top: number, bottom: number, r: number): Tress => {
+  const turns = Math.round((bottom - top) / (r * 1.5));
+  const step = (bottom - top) / turns;
+  const f = (n: number) => n.toFixed(1);
+  const half = (i: number) => r * (1 - (i / turns) * 0.45);
+  let [right, left, strands, shine] = ["", "", "", ""];
+  for (let i = 0; i < turns; i++) {
+    const [y, w] = [top + i * step, half(i)];
+    right += `Q${f(x + w * 1.5)} ${f(y + step * 0.5)} ${f(x + half(i + 1) * 0.62)} ${f(y + step)}`;
+    left = `Q${f(x - w * 1.5)} ${f(y + step * 0.35)} ${f(x - w * 0.62)} ${f(y)}${left}`;
+    strands += `M${f(x - w * 0.95)} ${f(y + step * 0.75)}Q${f(x + w * 0.1)} ${f(y + step * 1.2)} ${f(x + w * 0.62)} ${f(y + step)}M${f(x - w * 0.6)} ${f(y + step * 0.45)}Q${f(x)} ${f(y + step * 0.85)} ${f(x + w * 0.9)} ${f(y + step * 0.62)}`;
+    if (i < turns - 1) shine += `M${f(x - w * 0.62)} ${f(y + step * 0.3)}Q${f(x - w * 0.1)} ${f(y + step * 0.58)} ${f(x + w * 0.4)} ${f(y + step * 0.42)}`;
+  }
+  return { d: `M${f(x - r * 0.62)} ${top}L${f(x + r * 0.62)} ${top}${right}Q${f(x + 4)} ${f(bottom + r * 0.8)} ${f(x - r * 0.5)} ${f(bottom + r)}Q${f(x - r * 0.2)} ${f(bottom + r * 0.4)} ${f(x - half(turns) * 0.62)} ${bottom}${left}Z`, strands, shine, tips: [top + (bottom - top) * 0.45, bottom] };
+};
+const heartBun = (x: number, y: number, r: number): Tress => ({ d: heartPath(x, y, r), strands: `M${x - r * 0.75} ${y - r * 0.2}Q${x - r * 0.45} ${y + r * 0.35} ${x} ${y + r * 0.7}M${x + r * 0.75} ${y - r * 0.2}Q${x + r * 0.45} ${y + r * 0.35} ${x} ${y + r * 0.7}M${x} ${y - r * 0.35}V${y + r * 0.3}`, shine: `M${x - r * 0.78} ${y - r * 0.28}Q${x - r * 0.72} ${y - r * 0.6} ${x - r * 0.42} ${y - r * 0.62}`, tips: [y, y + r] });
+const BUBBLES: [x: number, y: number, r: number][] = [[52, 206, 38], [34, 276, 38], [28, 346, 37], [36, 412, 33], [50, 468, 27]];
+
 const STYLES: Hairstyle[] = [
   { id: "long-waves", label: "Long waves", cut: "long", back: [], front: [], extras: "" },
   { id: "space-buns", label: "Space buns", cut: "short", back: [bun(96, 44, 56), bun(394, 40, 56)], front: [], extras: tie(128, 84, "#F28BB8", 0.4, -30) + tie(362, 78, "#F28BB8", 0.4, 30) },
@@ -114,5 +140,15 @@ const STYLES: Hairstyle[] = [
   { id: "side-braid", label: "Side braid", cut: "short", back: [], extras: tie(424, 494, "#C3B6EE", 0.38), front: [...plait([[402, 326, 33, -8], [410, 368, 33, -7], [417, 410, 31, -5], [422, 448, 28, -2], [424, 480, 24, 0]], [400, 480]), { d: "M412 500C400 514 404 524 412 530C418 524 424 522 428 530C438 524 446 518 444 508C440 500 434 498 430 496Z", tips: [490, 500] }] },
   { id: "mermaid", label: "Mermaid", cut: "long", back: [WAVY_BACK], front: [], extras: group("translate(108 108) rotate(-30) scale(.42) translate(-50 -50)", icon("shell")) + circle(140, 88, 6, "#FFF8EE", 'stroke="#C9B7D6" stroke-width="1.5"') + circle(88, 140, 6, "#FFF8EE", 'stroke="#C9B7D6" stroke-width="1.5"') },
 ];
+STYLES.splice(3, 0,
+  { id: "bubble-tails", label: "Bubble tails", cut: "short", back: [], front: BUBBLES.flatMap(([x, y, r]) => pair(bun(x, y, r))).map((t) => ({ ...t, tips: [360, 480] as [number, number] })), extras: BUBBLES.slice(1).flatMap(([x, y, r], i) => { const py = BUBBLES[i][1] + BUBBLES[i][2]; const m = (py + y - r) / 2; return [band((x + BUBBLES[i][0]) / 2, m, 15, 0, "#FFD66B"), band(490 - (x + BUBBLES[i][0]) / 2, m, 15, 0, "#FFD66B")]; }).join("") + tie(70, 170, "#F28BB8", 0.42, -20) + tie(424, 166, "#F28BB8", 0.42, 20) },
+  { id: "curly-puffs", label: "Curly puffs", cut: "short", back: [puff(74, 62, 70), puff(420, 58, 70)], front: [], extras: tie(118, 110, "#FFD66B", 0.42, -34) + tie(376, 104, "#FFD66B", 0.42, 34) },
+  { id: "heart-buns", label: "Heart buns", cut: "bob", back: [heartBun(86, 34, 72), heartBun(408, 30, 72)], front: [], extras: tie(130, 86, "#EE6B7B", 0.36, -30) + tie(364, 80, "#EE6B7B", 0.36, 30) },
+);
+STYLES.push(
+  { id: "ringlets", label: "Ringlets", cut: "short", back: [], extras: tie(76, 178, "#C3B6EE", 0.44, -16), front: [ringlet(34, 270, 430, 25), ringlet(454, 264, 430, 25), ringlet(84, 286, 486, 29), ringlet(406, 282, 486, 29)] },
+  { id: "low-bun", label: "Low bun", cut: "pixie", back: [bun(424, 330, 64)], front: [], extras: blossom(392, 288, "#FFC4DC", 1.5) + blossom(424, 272, "#FFFFFF", 1.2) + blossom(368, 312, "#FFFFFF", 1.1) },
+  { id: "pineapple-puff", label: "Pineapple puff", cut: "pixie", back: [puff(252, 2, 76)], front: [], extras: tie(252, 52, "#6FB4F0", 0.5) },
+);
 export const HAIRSTYLES = STYLES;
 export const hairstyleById = (id: string) => HAIRSTYLES.find((s) => s.id === id) ?? HAIRSTYLES[0];

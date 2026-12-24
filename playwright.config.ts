@@ -6,7 +6,8 @@ export default defineConfig({
   fullyParallel: true,
   timeout: 45_000,
   expect: { timeout: 10_000 },
-  workers: process.env.CI ? 2 : 6,
+  // More than three browsers at once can freeze a home computer for seconds, which looks like a failure.
+  workers: process.env.CI ? 2 : 3,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: "list",

@@ -29,6 +29,8 @@ export default function UnicornFlying({ levelId, goHome, exit, complete }: GameP
     const c = el.getContext("2d")!;
     const flight: Flight = newFlight();
     let puffs: Puff[] = [];
+    let trail: { x: number; y: number }[] = [];
+    let glitter = 0;
     let frame = 0;
     let last = 0;
     let celebrate = 0;
@@ -58,6 +60,9 @@ export default function UnicornFlying({ levelId, goHome, exit, complete }: GameP
             playSfx("found");
             burst(6);
             setStars(flight.collected.size);
+          } else if (event === "gift") {
+            playSfx("sparkle");
+            burst(22);
           } else if (event === "bump") {
             playSfx("bump");
             burst(16);
@@ -75,16 +80,25 @@ export default function UnicornFlying({ levelId, goHome, exit, complete }: GameP
             setWon(true);
           }
         }
+        // Glitter falls from the sparkly wings, and the ribbon remembers where the unicorn has been.
+        glitter += dt;
+        if (flight.wearing.has("wings") && glitter > 0.09) {
+          glitter = 0;
+          puffs.push({ x: flight.x - 20 + (Math.random() - 0.5) * 60, y: flight.y - 30 + (Math.random() - 0.5) * 60, vx: -30, vy: 60 + Math.random() * 60, life: 0.7, colour: PUFF_COLOURS[Math.floor(Math.random() * 4)] });
+        }
+        if (!trail.length || flight.x - trail[trail.length - 1].x > 9) trail = [...trail.slice(-42), { x: flight.x, y: flight.y }];
+        else if (flight.x < trail[trail.length - 1].x - 9) trail = trail.filter((p) => p.x <= flight.x);
         puffs = puffs.filter((p) => (p.life -= dt * 1.5) > 0);
         for (const p of puffs) {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
         }
         c.setTransform(scale, 0, 0, scale, 0, 0);
-        render(c, art, level, flight, puffs, el.width / scale, celebrate);
+        render(c, art, level, flight, puffs, trail, el.width / scale, celebrate);
         const done = Math.min(1, flight.x / level.lengthPx);
         bar.current?.style.setProperty("--done", String(done));
         bar.current?.setAttribute("aria-valuenow", String(Math.round(done * 100)));
+        el.dataset.wearing = [...flight.wearing].join(" ");
         el.dataset.y = flight.y.toFixed(0);
         frame = requestAnimationFrame(loop);
       };

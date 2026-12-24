@@ -1,4 +1,4 @@
-import { memo, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { designUrl } from "../../shared/art/design";
 import { twinklePath } from "../../shared/art/svg";
 import { playSfx } from "../../shared/audio/audio";
@@ -8,6 +8,9 @@ import type { GameProps } from "../../shared/types";
 import { Art } from "../../shared/ui/Art";
 import { ChunkyButton, UiIcon } from "../../shared/ui/Buttons";
 import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
+import type { Spot } from "../../shared/ui/pinch";
+import { svgPoint } from "../../shared/ui/svgPoint";
+import { usePinch } from "../../shared/ui/usePinch";
 import { WinPanel } from "../../shared/ui/RoundEnd";
 import { backgroundArt, SCENE_BOX } from "./backgrounds";
 import { itemArt } from "./items";
@@ -60,6 +63,7 @@ function Scene({ scene, goHome, exit, complete }: GameProps & { scene: FindScene
     setPuffs([]);
     setState(createState(scene, seed, state.timesCompleted));
     setAsking(false);
+    pinch.reset();
   };
 
   // A gentle sparkle near something still to find, only after a quiet while.
@@ -85,10 +89,9 @@ function Scene({ scene, goHome, exit, complete }: GameProps & { scene: FindScene
     return () => clearTimeout(timer);
   }, [scene, foundSoFar, playing, state.scrambleSeed]);
 
-  const tap = (event: ReactPointerEvent) => {
-    const matrix = svg.current?.getScreenCTM();
-    if (!matrix || !playing) return;
-    const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  const tap = (finger: Spot) => {
+    if (!svg.current || !playing) return;
+    const { x, y } = svgPoint(svg.current, finger);
     const current = latest.current;
     const hit = targetAt(scene, current, x, y);
     const at = hit ? scene.anchorSlots[hit.anchorSlot] : { x, y };
@@ -104,20 +107,26 @@ function Scene({ scene, goHome, exit, complete }: GameProps & { scene: FindScene
     }
   };
 
+  const pinch = usePinch({ max: 4, pad: 90 * size.scale, onTap: tap });
+  // Phones get a slimmer tray, so the picture can be bigger.
+  const tray = size.wide ? 712 : 658;
   const back = useMemo(() => backgroundArt(scene.background), [scene]);
   const bonus = state.stage === 2;
   return (
     <Stage size={size} className="finding see-through" behind={
-      <div className="find-scene" data-testid="scene" onPointerDown={tap} style={{ height: `calc(50% + ${(658 - 432) * size.scale}px)` }}>
+      <div ref={pinch.box} className="find-scene" data-testid="scene" {...pinch.handlers} style={{ height: `calc(50% + ${(tray - 432) * size.scale}px)` }}>
+       <div className="find-pinch" style={pinch.style}>
         <svg ref={svg} viewBox={SCENE_BOX} preserveAspectRatio="xMidYMax meet" role="img" aria-label={`${scene.theme} picture`}>
           <Backdrop markup={back} />
           {state.objects.map((o) => <Thing key={o.instanceId} object={o} scene={scene} />)}
           {puffs.map((p) => (p.hit ? <Burst key={p.id} x={p.x} y={p.y} /> : <circle key={p.id} className="miss" cx={p.x} cy={p.y} r="22" />))}
           {hint && <Burst x={hint.x} y={hint.y} hint />}
         </svg>
+       </div>
       </div>
     }>
       <PictureButton label="Home" art="home-find" x={18} y={14} w={165} h={164} onClick={goHome} />
+      {pinch.view.k > 1 && <button type="button" className="round-tool lilac see-room" aria-label="See the whole room" onClick={() => { playSfx("tap"); pinch.reset(); }}><UiIcon name="minus" /></button>}
       <footer className="find-tray" aria-label="Things to find">
         {state.stage1Targets.map((t) => <Counter key={t.itemId} target={t} found={bonus ? t.count : foundCount(state, t.itemId)} />)}
         <div className={`bonus ${bonus ? "open" : ""}`} aria-label={bonus ? "Bonus" : "Bonus, find everything else first"}>
@@ -153,6 +162,7 @@ const Thing = memo(({ object: o, scene }: { object: FindObjectInstance; scene: F
   const s = (OBJECT_SIZE / 100) * o.scale;
   return (
     <g transform={`translate(${x} ${y}) rotate(${o.rotation}) scale(${s}) translate(-50 -50)`} data-item={o.itemId} data-found={o.found}>
+      {!o.found && <ellipse cx="50" cy="92" rx="36" ry="8" fill="#1e3c64" opacity=".2" />}
       <g className={o.found ? "thing found" : "thing"} dangerouslySetInnerHTML={{ __html: itemArt(o.itemId) }} />
     </g>
   );

@@ -3,14 +3,24 @@ import { icon, type IconName } from "../../shared/art/icons";
 import { darken, edge, ellipse, group, lighten, line, mix, path, twinklePath } from "../../shared/art/svg";
 import { faceById } from "./data/faces";
 import { hairHex } from "./data/hairColours";
+import { type Worn, wornMarkup } from "./data/accessories";
 import { CUTS, HAIR_ZONES, type HairZone, hairstyleById, type Tress } from "./data/hairstyles";
 import { blushHex, type CheekMakeup, type EyeMakeup, type LipMakeup, lipHex, shadowHex } from "./data/makeup";
+import { LAYER, type Tint, tintUrl } from "./tints";
 
 export interface Look {
   characterFaceId: string;
   hairstyleId: string;
   hairZones: Record<HairZone, string>;
   makeup: { eyes: EyeMakeup; cheeks: CheekMakeup; lips: LipMakeup };
+  /** Clips, hats and glasses. Looks saved before these existed have none. */
+  accessories?: Worn[];
+}
+export interface CharacterOptions {
+  /** "face" leaves out the body and long hair, for close-up pictures on buttons. */
+  part?: "face";
+  /** Leaves out the accessories, which the salon draws itself so they can be moved. */
+  bare?: boolean;
 }
 export interface HairMakeupLook extends Look {
   id: string;
@@ -27,17 +37,34 @@ export const NO_LIPS: LipMakeup = { finish: "none", sparkle: false };
 export const oneColour = (id: string): Record<HairZone, string> => ({ base: id, bangs: id, streaks: id, tips: id, underlayer: id });
 export function freshLook(faceId: string): Look {
   const face = faceById(faceId);
-  return { characterFaceId: face.id, hairstyleId: face.hairstyleId, hairZones: face.hair, makeup: { eyes: NO_EYES, cheeks: NO_CHEEKS, lips: NO_LIPS } };
+  return { characterFaceId: face.id, hairstyleId: face.hairstyleId, hairZones: face.hair, makeup: { eyes: NO_EYES, cheeks: NO_CHEEKS, lips: NO_LIPS }, accessories: [] };
 }
 
-/** Turns the painting's greys into shades of one colour, from deep shadow to bright shine. */
-function tint(id: string, hex: string): string {
-  const night = "#181A36";
-  const steps = [mix(hex, night, 0.86), mix(hex, night, 0.42), hex, mix(hex, "#ffffff", 0.42), mix(hex, "#ffffff", 0.85)];
-  const row = (from: number) => steps.map((s) => (parseInt(s.slice(from, from + 2), 16) / 255).toFixed(3)).join(" ");
-  return `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feComponentTransfer><feFuncR type="table" tableValues="${row(1)}"/><feFuncG type="table" tableValues="${row(3)}"/><feFuncB type="table" tableValues="${row(5)}"/></feComponentTransfer></filter>`;
+const picture = (href: string) => `<image href="${href}" width="${LAYER.w}" height="${LAYER.h}"/>`;
+const layer = (name: string) => picture(designUrl(`g-${name}`));
+
+/** Short cuts end higher than the painted tips, so the tips colour fades in just above the cut. */
+const FADES = { pixie: [170, 262], short: [215, 325], bob: [285, 385] } as const;
+/** Every painted layer that needs colouring for this look. */
+function tintedLayers(look: Look) {
+  const face = faceById(look.characterFaceId);
+  const { cut } = hairstyleById(look.hairstyleId);
+  const of = (name: string, zone: HairZone): Tint => ({ layer: name, hex: hairHex(look.hairZones[zone]) });
+  return {
+    base: of("base", "base"),
+    tips: cut === "long" ? of("tips", "tips") : { ...of("base", "tips"), fade: FADES[cut] },
+    under: cut === "long" ? of("under", "underlayer") : undefined,
+    bangs: of("bangs", "bangs"),
+    streaks: of("streaks", "streaks"),
+    brow: of("brow", "base"),
+    iris: { layer: "iris", hex: face.eyeColour } as Tint,
+    skin: face.skinTone ? ({ layer: "skinmap", hex: face.skinTone } as Tint) : undefined,
+  };
 }
-const layer = (name: string, filter?: string) => `<image href="${designUrl(`g-${name}`)}" width="500" height="528"${filter ? ` filter="url(#${filter})"` : ""}/>`;
+export function tintsFor(look: Look, { part }: CharacterOptions = {}): Tint[] {
+  const { base, tips, under, ...face } = tintedLayers(look);
+  return [...Object.values(face), ...(part === "face" ? [] : [base, tips, under])].filter((t): t is Tint => Boolean(t));
+}
 const twinkle = (x: number, y: number, r: number, fill = "#FFFFFF") => path(twinklePath(x, y, r), fill, `stroke="${edge(fill)}" stroke-width=".8"`);
 
 /** Her two eyes: middle, and how far each leans. */
@@ -45,11 +72,12 @@ const EYES = [{ x: 171, y: 262, turn: 8, out: -1 }, { x: 303, y: 242, turn: -6, 
 const atEye = (body: string) => EYES.map((e) => `<g transform="translate(${e.x} ${e.y}) rotate(${e.turn}) scale(${-e.out} 1)">${body}</g>`).join("");
 
 /** Eyeshadow goes under the lashes. Drawn for an eye whose outer corner is on the left. */
-function shadow(makeup: EyeMakeup, uid: string): string {
+function shadow(makeup: EyeMakeup): string {
   const colour = shadowHex(makeup.eyeshadowColour);
   if (!colour && !makeup.shimmer) return "";
   const lid = "M-46 0C-44 -46 28 -56 42 -8C24 -34 -22 -34 -46 0Z";
-  return `<filter id="${uid}soft" x="-.3" y="-.4" width="1.6" height="1.8"><feGaussianBlur stdDeviation="2.2"/></filter>` + atEye((colour ? path(lid, colour, `filter="url(#${uid}soft)" opacity=".85"`) + path("M-52 -8C-42 -40 -10 -44 6 -40C-16 -36 -34 -24 -46 -2Z", darken(colour, 0.2), `filter="url(#${uid}soft)" opacity=".5"`) : "") + (makeup.shimmer ? [[-34, -24, 5], [-18, -36, 6.5], [2, -40, 5], [20, -34, 6]].map(([x, y, r]) => path(twinklePath(x, y, r), "#fff")).join("") : ""));
+  const soft = (k: number) => `transform="translate(${-2 * (1 - k)} ${-14 * (1 - k)}) scale(${k})"`;
+  return atEye((colour ? path(lid, colour, `opacity=".3" ${soft(1.09)}`) + path(lid, colour, `opacity=".4" ${soft(1.04)}`) + path(lid, colour, `opacity=".7" ${soft(0.98)}`) + path("M-50 -8C-41 -38 -10 -43 4 -40C-16 -35 -34 -23 -45 -3Z", darken(colour, 0.2), 'opacity=".32"') : "") + (makeup.shimmer ? [[-34, -24, 5], [-18, -36, 6.5], [2, -40, 5], [20, -34, 6]].map(([x, y, r]) => path(twinklePath(x, y, r), "#fff")).join("") : ""));
 }
 function liner(makeup: EyeMakeup): string {
   const black = "#221B2C";
@@ -81,10 +109,10 @@ const CHEEKS = [{ x: 172, y: 304, turn: 6 }, { x: 310, y: 286, turn: -8 }];
 function cheeks(makeup: CheekMakeup, uid: string): string {
   const blush = blushHex(makeup.blushColour);
   const one =
-    (blush ? ellipse(0, 0, 30, 18, blush, `filter="url(#${uid}cheek)" opacity=".78"`) + line("M-10 -6L-14 5M0 -6L-4 5M10 -6L6 5", "#fff", 1.8, 'stroke-linecap="round" opacity=".6"') : "") +
+    (blush ? ellipse(0, 0, 40, 27, `url(#${uid}cheek)`) + line("M-10 -6L-14 5M0 -6L-4 5M10 -6L6 5", "#fff", 1.8, 'stroke-linecap="round" opacity=".6"') : "") +
     (makeup.shimmer ? path(twinklePath(-14, -9, 6), "#fff") + path(twinklePath(13, -4, 5), "#fff") + path(twinklePath(0, 10, 5), "#fff") : "");
   const stickers = makeup.cheekStickers.map((s, i) => group(`translate(${CHEEKS[i % 2].x + s.x} ${CHEEKS[i % 2].y + s.y}) rotate(${s.rotation}) scale(${(s.scale * 28) / 100}) translate(-50 -50)`, icon(s.stickerId as IconName))).join("");
-  return (one ? `<filter id="${uid}cheek" x="-.4" y="-.6" width="1.8" height="2.2"><feGaussianBlur stdDeviation="5"/></filter>${CHEEKS.map((c) => group(`translate(${c.x} ${c.y}) rotate(${c.turn})`, one)).join("")}` : "") + stickers;
+  return (one ? `${blush ? `<radialGradient id="${uid}cheek"><stop stop-color="${blush}" stop-opacity=".82"/><stop offset=".45" stop-color="${blush}" stop-opacity=".66"/><stop offset="1" stop-color="${blush}" stop-opacity="0"/></radialGradient>` : ""}${CHEEKS.map((c) => group(`translate(${c.x} ${c.y}) rotate(${c.turn})`, one)).join("")}` : "") + stickers;
 }
 
 const GLASSES = `<g fill="rgb(255 255 255 / .12)" stroke="#5A4038" stroke-width="4.5" stroke-linecap="round"><circle cx="173" cy="266" r="47"/><circle cx="305" cy="246" r="47"/><path d="M220 257Q238 243 258 253M126 264L112 262M352 238L364 234" fill="none"/><path d="M142 240Q152 228 166 226M274 220Q284 208 298 206" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/></g>`;
@@ -98,7 +126,7 @@ const SHOULDERS =
 const NAPE: Tress = { d: "M126 226C112 290 122 350 170 392L222 384H300L336 392C372 350 374 280 356 220Z", strands: "M142 290C142 330 158 360 182 384M160 300C164 340 180 362 204 380M340 280C344 330 330 360 312 380M352 270C356 320 344 356 326 386" };
 
 /** The whole character as SVG markup in CHARACTER_VIEWBOX. `uid` must be unique in the page. */
-export function characterMarkup(look: Look, uid: string): string {
+export function characterMarkup(look: Look, uid: string, { part, bare }: CharacterOptions = {}): string {
   const face = faceById(look.characterFaceId);
   const style = hairstyleById(look.hairstyleId);
   const hex = Object.fromEntries(HAIR_ZONES.map((z) => [z, hairHex(look.hairZones[z])])) as Record<HairZone, string>;
@@ -126,27 +154,27 @@ export function characterMarkup(look: Look, uid: string): string {
   const back = pieces(style.back, "b") + (style.extrasBack ?? "") + (long ? "" : zone("underlayer", tress(NAPE, mix(hex.underlayer, "#181A36", 0.25), "n")) + SHOULDERS);
   const front = pieces(style.front, "f");
   const over = pieces(style.over ?? [], "o");
-  const filters = tint(`${uid}B`, hex.base) + tint(`${uid}F`, hex.bangs) + tint(`${uid}S`, hex.streaks) + tint(`${uid}T`, hex.tips) + tint(`${uid}U`, hex.underlayer) + tint(`${uid}I`, face.eyeColour) + (face.skinTone ? tint(`${uid}K`, face.skinTone) : "");
-  // Short cuts end higher than the painted tips, so the tips colour fades in just above the cut.
-  const fade = style.cut === "pixie" ? [170, 262] : style.cut === "short" ? [215, 325] : [285, 385];
-  const painted =
-    zone("base", layer("base", `${uid}B`)) +
-    zone("tips", long ? layer("tips", `${uid}T`) : `<g mask="url(#${uid}m)">${layer("base", `${uid}T`)}</g>`) +
-    zone("underlayer", long ? layer("under", `${uid}U`) : "") +
-    zone("bangs", layer("bangs", `${uid}F`)) +
-    zone("streaks", layer("streaks", `${uid}S`));
+  const t = tintedLayers(look);
+  const tinted = (one?: Tint) => (one ? picture(tintUrl(one)) : "");
+  const worn = bare ? "" : wornMarkup(look.accessories);
+  if (part === "face")
+    return (
+      (t.skin ? tinted(t.skin) : layer("skin")) + tinted(t.brow) + cheeks(look.makeup.cheeks, uid) + shadow(look.makeup.eyes) + layer("fixed") + tinted(t.iris) + liner(look.makeup.eyes) + lips(look.makeup.lips) + (face.glasses ? GLASSES : "") +
+      zone("bangs", tinted(t.bangs)) + zone("streaks", tinted(t.streaks))
+    );
+  const painted = zone("base", tinted(t.base)) + zone("tips", tinted(t.tips)) + zone("underlayer", tinted(t.under)) + zone("bangs", tinted(t.bangs)) + zone("streaks", tinted(t.streaks));
   const crown = cut
-    ? `<clipPath id="${uid}c"><path d="${cut.clip}"/></clipPath><mask id="${uid}m" maskUnits="userSpaceOnUse" x="0" y="0" width="500" height="528"><linearGradient id="${uid}mg" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${fade[0]}" y2="${fade[1]}"><stop stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient><rect width="500" height="528" fill="url(#${uid}mg)"/></mask><g clip-path="url(#${uid}c)">${painted}</g>`
+    ? `<clipPath id="${uid}c"><path d="${cut.clip}"/></clipPath><g clip-path="url(#${uid}c)">${painted}</g>`
     : painted;
   return (
-    filters + `<defs>${gradients}</defs>` + back +
+    `<defs>${gradients}</defs>` + back +
     layer(long ? "body" : "bodyclean") +
-    (face.skinTone ? layer("skinmap", `${uid}K`) : layer("skin")) +
-    layer("brow", `${uid}B`) +
-    cheeks(look.makeup.cheeks, uid) + shadow(look.makeup.eyes, uid) +
-    layer("fixed") + layer("iris", `${uid}I`) +
+    (t.skin ? tinted(t.skin) : layer("skin")) +
+    tinted(t.brow) +
+    cheeks(look.makeup.cheeks, uid) + shadow(look.makeup.eyes) +
+    layer("fixed") + tinted(t.iris) +
     liner(look.makeup.eyes) + lips(look.makeup.lips) +
     (face.glasses ? GLASSES : "") +
-    front + crown + over + style.extras
+    front + crown + over + style.extras + worn
   );
 }

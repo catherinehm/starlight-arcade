@@ -93,6 +93,12 @@ export function nailMarkup(nail: NailStyle, uid: string, down = false): string {
   );
 }
 
+/** The same, backwards: from the whole picture to one nail's own units. */
+export function toNail(f: Finger, { x, y }: { x: number; y: number }) {
+  const turn = (-f.turn * Math.PI) / 180;
+  const [dx, dy] = [(x - f.x) / f.scale, (y - f.y) / f.scale];
+  return { x: dx * Math.cos(turn) - dy * Math.sin(turn), y: dx * Math.sin(turn) + dy * Math.cos(turn) + 22 };
+}
 export const nailTransform = (f: Finger) => `translate(${f.x} ${f.y}) rotate(${f.turn}) scale(${f.scale}) translate(0 -22)`;
 
 export function handPicture(nails: NailSet, uid: string): string {

@@ -1,6 +1,6 @@
 import { designUrl } from "../../shared/art/design.ts";
 import { icon, type IconName } from "../../shared/art/icons.ts";
-import { circle, darken, ellipse, group, heartPath, lighten, line, NS, path, rect, soften, starPath, twinklePath } from "../../shared/art/svg.ts";
+import { circle, darken, ellipse, group, heartPath, lighten, line, mix, NS, path, rect, soften, starPath, twinklePath } from "../../shared/art/svg.ts";
 
 export const SCENE_WIDTH = 1080;
 export const SCENE_HEIGHT = 620;
@@ -94,13 +94,26 @@ function table({ x, w, y }: Ledge, look: Look): string {
   return ellipse(x + w / 2, y + 144, w / 2 + 20, 16, darken(look.floor, 0.16), NS) + legs + path(`M${x} ${y + 10}V${y + 34}${Array.from({ length: scallops }, (_, i) => `Q${x + (i + 0.5) * step} ${y + 66} ${x + (i + 1) * step} ${y + 34}`).join("")}V${y + 10}Z`, cloth) + rect(x - 8, y, w + 16, 18, 9, lighten(cloth, 0.35));
 }
 
+/** Where the room ends: a painted post, with a drawn-back curtain and plain wall beyond it. */
+function roomEdges(look: Look): string {
+  const cloth = mix(look.wood, look.cloth, 0.35);
+  const side = (id: string) => {
+    const pleats = Array.from({ length: 13 }, (_, i) => {
+      const x = -34 - i * 30;
+      return path(`M${x} -400V640H${x - 30}V-400Z`, `url(#${id}pleat)`, NS) + line(`M${x - 30} -400V640`, darken(cloth, 0.3), 1.6, 'opacity=".5"');
+    }).join("");
+    const post = rect(-34, -400, 34, 1100, 0, `url(#${id}post)`, NS) + line("M-34 -400V700M0 -400V700", darken(look.wood, 0.35), 2.2) + line("M-25 -400V700", "#fff", 2.5, 'opacity=".55"') + rect(-42, 556, 50, 90, 8, lighten(look.wood, 0.2), `stroke="${darken(look.wood, 0.35)}" stroke-width="2.2"`) + path(starPath(-17, 592, 13), "#FFE08A", 'stroke="#C99632" stroke-width="1.5"');
+    return `<linearGradient id="${id}pleat"><stop stop-color="${darken(cloth, 0.24)}"/><stop offset=".45" stop-color="${lighten(cloth, 0.28)}"/><stop offset="1" stop-color="${darken(cloth, 0.12)}"/></linearGradient><linearGradient id="${id}post"><stop stop-color="${lighten(look.wood, 0.5)}"/><stop offset=".6" stop-color="${look.wood}"/><stop offset="1" stop-color="${darken(look.wood, 0.2)}"/></linearGradient><linearGradient id="${id}shade"><stop stop-color="#1b2a52" stop-opacity=".2"/><stop offset="1" stop-color="#1b2a52" stop-opacity="0"/></linearGradient>` + pleats + rect(-440, 610, 406, 40, 0, darken(cloth, 0.3), NS) + rect(-440, 640, 440, 300, 0, darken(look.floor, 0.2), NS) + rect(0, -400, 30, 1100, 0, `url(#${id}shade)`, NS) + post;
+  };
+  return side("edge") + group(`translate(${SCENE_WIDTH} 0) scale(-1 1)`, side("edge"));
+}
+
 /** The room or place behind the clutter, as SVG markup in the SCENE_BOX. */
 export function backgroundArt(id: string): string {
   const painting = PAINTINGS[id];
   if (painting) {
-    // The painting, with its own reflection either side so any iPad shape is filled.
-    const image = `<image href="${designUrl(painting)}" width="1080" height="810"/>`;
-    return `${group("scale(-1 1)", image)}${group("translate(2160 0) scale(-1 1)", image)}${image}<linearGradient id="carpet" x2="0" y2="1"><stop stop-color="#4BA9AD" stop-opacity="0"/><stop offset=".16" stop-color="#4BA9AD"/></linearGradient>${rect(-400, 586, SCENE_WIDTH + 800, 240, 0, "url(#carpet)", NS)}`;
+    const look = BACKGROUNDS[id];
+    return `${wide(-400, 1300, look.wall)}<image href="${designUrl(painting)}" width="1080" height="810"/><linearGradient id="carpet" x2="0" y2="1"><stop stop-color="#4BA9AD" stop-opacity="0"/><stop offset=".16" stop-color="#4BA9AD"/></linearGradient>${rect(0, 586, SCENE_WIDTH, 240, 0, "url(#carpet)", NS)}${roomEdges(look)}`;
   }
   const look = BACKGROUNDS[id] ?? BACKGROUNDS["nail-salon"];
   const { ledges, table: top, floor, prop } = LAYOUTS[look.layout];
@@ -112,5 +125,5 @@ export function backgroundArt(id: string): string {
   const { x, y, s } = prop;
   // A faded shop sign, so it is never mistaken for something to find.
   const sign = indoors ? circle(x, y, s * 0.52, look.wood, 'stroke-width="3"') + circle(x, y, s * 0.44, "#FFF8EE", 'stroke-width="2"') + `<g opacity=".4">${group(`translate(${x - s * 0.33} ${y - s * 0.33}) scale(${s * 0.0066})`, icon(look.prop))}</g>` : "";
-  return soften(`${wide(-400, floor + 440, look.wall)}${motif(look, floor)}${ground}${sign}<g stroke-width="2.4" stroke-linejoin="round">${table(top, look)}${ledges.map((l) => ledge(l, look)).join("")}</g>`);
+  return soften(`${wide(-400, floor + 440, look.wall)}${motif(look, floor)}${ground}${sign}<g stroke-width="2.4" stroke-linejoin="round">${table(top, look)}${ledges.map((l) => ledge(l, look)).join("")}</g>`) + (indoors ? roomEdges(look) : "");
 }

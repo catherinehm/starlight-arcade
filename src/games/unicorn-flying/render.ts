@@ -5,9 +5,10 @@ import { BANK_WIDTH, type Sprites } from "./sprites";
 
 /** Where the unicorn sits across the screen, in world units. */
 export const UNICORN_AT = 245;
+const TRAIL = ["#FF8FB1", "#FFC36B", "#FFF08A", "#8FE8B5", "#7CCBFF", "#C3A2FF"];
 export interface Puff { x: number; y: number; vx: number; vy: number; life: number; colour: string }
 
-export function render(c: CanvasRenderingContext2D, art: Sprites, level: UnicornLevelConfig, f: Flight, puffs: Puff[], width: number, celebrate: number): void {
+export function render(c: CanvasRenderingContext2D, art: Sprites, level: UnicornLevelConfig, f: Flight, puffs: Puff[], trail: readonly { x: number; y: number }[], width: number, celebrate: number): void {
   const H = WORLD_HEIGHT;
   const { theme } = art;
   const left = f.x - UNICORN_AT;
@@ -72,7 +73,31 @@ export function render(c: CanvasRenderingContext2D, art: Sprites, level: Unicorn
     draw(art.star, s.x - left, s.y, 46 * beat, 48 * beat);
   });
 
+  level.gifts.forEach((g, i) => {
+    if (f.opened.has(i) || !visible(g.x, 80)) return;
+    const size = 74 + 5 * Math.sin(f.time * 4 + i);
+    draw(art.gifts[g.kind], g.x - left, g.y + 5 * Math.sin(f.time * 2.4 + i), size, size);
+  });
+
   if (visible(level.lengthPx + 420, 400)) draw(art.friends, level.lengthPx + 420 - left, 350 + 8 * Math.sin(f.time * 3), 340, 291);
+
+  // A rainbow ribbon follows along behind.
+  if (f.wearing.has("rainbow") && trail.length > 2) {
+    c.lineWidth = 6.4;
+    c.lineJoin = "round";
+    TRAIL.forEach((colour, band) => {
+      for (let part = 0; part < 4; part++) {
+        // Fainter the further back it goes.
+        const [from, to] = [Math.floor((trail.length * part) / 4), Math.floor((trail.length * (part + 1)) / 4)];
+        c.globalAlpha = 0.16 + part * 0.2;
+        c.strokeStyle = colour;
+        c.beginPath();
+        for (let i = from; i <= Math.min(to, trail.length - 1); i++) c.lineTo(trail[i].x - left - 78, trail[i].y - 10 + band * 6 + 5 * Math.sin(trail[i].x / 34 - f.time * 3));
+        c.stroke();
+      }
+    });
+    c.globalAlpha = 1;
+  }
 
   // The unicorn: flapping, tilting, and blinking gently while safe after a bump.
   const flap = [0, 1, 2, 3, 2, 1][Math.floor(f.time * 11) % 6];
@@ -81,7 +106,11 @@ export function render(c: CanvasRenderingContext2D, art: Sprites, level: Unicorn
   c.translate(UNICORN_AT + celebrate * 120, f.y + (celebrate ? (300 - f.y) * Math.min(1, celebrate) - 40 * Math.abs(Math.sin(celebrate * 5)) : 0));
   c.rotate((f.vy / 360) * 0.22 + wobble);
   c.globalAlpha = f.time < f.safeUntil && Math.floor(f.time * 8) % 2 ? 0.6 : 1;
-  c.drawImage(art.unicorn[flap], -102, -104, 190, 170);
+  c.drawImage((f.wearing.has("wings") ? art.glitterUnicorn : art.unicorn)[flap], -102, -104, 190, 170);
+  for (const gift of f.wearing) {
+    const worn = art.wearing[gift];
+    if (worn) c.drawImage(worn, -102, -104, 190, 170);
+  }
   c.restore();
 
   for (const o of rings) draw(art.ringFront, o.x - left, centreY(o, f.time), ringW, ringH);

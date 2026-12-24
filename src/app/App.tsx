@@ -62,7 +62,7 @@ export function App() {
       {showSettings && <SettingsPanel settings={settings} onChange={setSettings} onClose={() => setShowSettings(false)} />}
       <div className="turn-ipad" role="alert">
         <Art markup={UI_ICONS.rotate} />
-        <span>Turn your iPad sideways</span>
+        <span>Turn me sideways</span>
       </div>
     </>
   );

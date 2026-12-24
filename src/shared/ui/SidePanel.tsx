@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { designUrl } from "../art/design";
 import { playSfx } from "../audio/audio";
 import { Art } from "./Art";
+import { UiIcon } from "./Buttons";
 
 /** Content that scrolls under a finger, with a painted slider that follows along. */
 export function SlideScroll({ thumb, thumbHeight = 116, children, className = "" }: { thumb?: string; thumbHeight?: number; children: ReactNode; className?: string }) {
@@ -24,10 +25,11 @@ export function SlideScroll({ thumb, thumbHeight = 116, children, className = ""
 }
 
 /** The teal drawer from the Nail Salon design. */
-export function SidePanel({ label, width, head, children }: { label: string; width: number; head?: ReactNode; children: ReactNode }) {
+export function SidePanel({ label, width, head, onClose, children }: { label: string; width: number; head?: ReactNode; onClose?: () => void; children: ReactNode }) {
   return (
     <section className="side-panel drawer" aria-label={`${label} drawer`} style={{ width }}>
       <div className="side-panel-tab"><img src={designUrl("nail-head")} alt="" /><span>{label}</span></div>
+      {onClose && <button type="button" className="round-tool lilac panel-close" aria-label="Close" onClick={() => { playSfx("tap"); onClose(); }}><UiIcon name="close" /></button>}
       <div className="side-panel-inner">
         {head && <div className="side-head">{head}</div>}
         <SlideScroll key={label} thumb="nail-slider">{children}</SlideScroll>

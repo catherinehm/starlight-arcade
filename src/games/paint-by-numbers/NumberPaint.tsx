@@ -14,23 +14,22 @@ import { LINE, type PaintPicture, type PaintRegion, savePainting } from "./pictu
 import { type Point, usePanZoom } from "./usePanZoom";
 import { viewBoxOf } from "./zoom";
 
+/** White paint gets a hint of lilac, so a painted shape never looks unpainted. */
+const paintHex = (hex: string) => {
+  const dark = 765 - [1, 3, 5].reduce((sum, i) => sum + Number.parseInt(hex.slice(i, i + 2), 16), 0);
+  return dark < 80 ? mix(hex, "#B9A6EE", 0.34 * (1 - dark / 90)) : hex;
+};
 const Region = memo(function Region({ region, hex, pale, target, wobble }: { region: PaintRegion; hex?: string; pale: string; target: boolean; wobble: boolean }) {
-  const [x, y, radius] = region.label;
   return (
     <g className={wobble ? "wobble-region" : undefined} data-region={region.id}>
       <path d={region.path} fillRule="evenodd" fill={hex ?? (target ? "url(#target)" : pale)} stroke={LINE} strokeWidth="0.8" className={hex ? "filled" : undefined} />
-      {!hex && (
-        <text x={x} y={y} fontSize={Math.min(12, radius * 1.3)} className="region-number">
-          {region.colourNumber}
-        </text>
-      )}
     </g>
   );
 });
 
 export function NumberPaint({ picture, goHome, exit, complete }: GameProps & { picture: PaintPicture }) {
   const size = useStageSize();
-  const { pad, ...frame } = pictureFrame(size, picture.bleed);
+  const { pad, ...frame } = pictureFrame(size, picture.bleed, true);
   const key = `paint.${picture.id}`;
   const [filled, setFilled] = useState<ReadonlySet<number>>(() => new Set(readLocal<number[]>(key, [])));
   const [colour, setColour] = useState(1);
@@ -44,7 +43,7 @@ export function NumberPaint({ picture, goHome, exit, complete }: GameProps & { p
     for (const r of picture.regions) if (!filled.has(r.id)) counts.set(r.colourNumber, (counts.get(r.colourNumber) ?? 0) + 1);
     return counts;
   }, [picture, filled]);
-  const hexOf = useMemo(() => new Map(picture.palette.map((p) => [p.number, p.hex])), [picture]);
+  const hexOf = useMemo(() => new Map(picture.palette.map((p) => [p.number, paintHex(p.hex)])), [picture]);
 
   const fill = (region: PaintRegion) => {
     const next = new Set(filled).add(region.id);
@@ -90,6 +89,8 @@ export function NumberPaint({ picture, goHome, exit, complete }: GameProps & { p
   };
   const zoom = usePanZoom({ onTap, pad });
 
+  // Full-screen pictures reach under the big signs, so those shrink out of the way as soon as painting starts.
+  const compact = size.wide || Boolean(picture.bleed && filled.size);
   return (
     <PaintStage
       size={size}
@@ -97,8 +98,8 @@ export function NumberPaint({ picture, goHome, exit, complete }: GameProps & { p
       goHome={goHome}
       zoom={zoom}
       picture={
-        <div className={`easel ${picture.bleed ? "bleed" : ""}`} style={frame}>
-          <svg ref={zoom.svg} viewBox={viewBoxOf(zoom.view)} {...zoom.handlers} data-testid="picture">
+        <div className={`easel ${picture.bleed && !size.wide ? "bleed" : ""}`} style={frame}>
+          <svg ref={zoom.svg} viewBox={viewBoxOf(zoom.view)} {...zoom.handlers} style={zoom.view.k === 1 && (size.wide || !picture.bleed) ? { overflow: "hidden" } : undefined} data-testid="picture">
             <pattern id="target" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="6" height="6" fill="#fff" />
               <rect width="2.4" height="6" fill="#E3D6F8" />
@@ -109,10 +110,11 @@ export function NumberPaint({ picture, goHome, exit, complete }: GameProps & { p
             {picture.bleed ? <image href={designUrl("plate-paint")} width="480" height="360" preserveAspectRatio="none" /> : <rect width="480" height="360" fill="#fff" />}
             <g dangerouslySetInnerHTML={{ __html: picture.under }} />
             {picture.regions.map((r) => (
-              <Region key={r.id} region={r} hex={filled.has(r.id) ? hexOf.get(r.colourNumber) : undefined} pale={mix("#ffffff", hexOf.get(r.colourNumber)!, picture.bleed ? 0.42 : 0.16)} target={r.colourNumber === colour} wobble={wobble === r.id} />
+              <Region key={r.id} region={r} hex={filled.has(r.id) ? hexOf.get(r.colourNumber) : undefined} pale={mix("#ffffff", hexOf.get(r.colourNumber)!, 0.14)} target={r.colourNumber === colour} wobble={wobble === r.id} />
             ))}
             <rect width="480" height="360" fill="url(#glitter)" opacity=".5" pointerEvents="none" />
             <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: picture.details }} />
+            {picture.regions.map((r) => !filled.has(r.id) && <text key={r.id} x={r.label[0]} y={r.label[1]} fontSize={Math.min(12, r.label[2] * 1.3)} className={r.colourNumber === colour ? "region-number now" : "region-number"}>{r.colourNumber}</text>)}
           </svg>
           {phase === "sparkle" && <Confetti />}
         </div>
@@ -122,21 +124,31 @@ export function NumberPaint({ picture, goHome, exit, complete }: GameProps & { p
           {picture.palette.map((p) => {
             const remaining = left.get(p.number) ?? 0;
             return (
-              <button key={p.number} type="button" className="pot" disabled={!remaining} aria-label={`Colour ${p.number}, ${remaining} left`} aria-pressed={colour === p.number} style={{ background: p.hex }} onClick={() => { playSfx("tap"); setColour(p.number); }}>
+              <button key={p.number} type="button" className="pot" disabled={!remaining} aria-label={`Colour ${p.number}, ${remaining} left`} aria-pressed={colour === p.number} style={{ background: hexOf.get(p.number) }} onClick={() => { playSfx("tap"); setColour(p.number); }}>
                 {remaining ? p.number : <UiIcon name="check" />}
               </button>
             );
           })}
         </div>
       }
+      whole
       progress={
         <div className="painted" role="progressbar" aria-label="Painted" aria-valuemin={0} aria-valuemax={picture.regions.length} aria-valuenow={filled.size}>
           <span style={{ width: `${(filled.size / picture.regions.length) * 100}%` }} />
         </div>
       }
     >
-      <PictureButton label="Blank Canvas" art="p-blank" x={22 + (size.width - 1152) / 4} y={678} w={522} h={165} onClick={() => { window.location.hash = "/paint-by-numbers/free"; }} />
-      <PictureButton label="My House" art="p-house" right={26 + (size.width - 1152) / 4} y={680} w={554} h={163} onClick={() => { window.location.hash = "/paint-by-numbers/house"; }} />
+      {compact ? (
+        <>
+          <button type="button" className="mini-sign teal" aria-label="Blank Canvas" style={{ top: size.wide ? 486 : 552 }} onClick={() => { playSfx("tap"); window.location.hash = "/paint-by-numbers/free"; }}><img src={designUrl("p-blank")} alt="" draggable={false} /></button>
+          <button type="button" className="mini-sign lilac" aria-label="My House" style={{ top: size.wide ? 668 : 706 }} onClick={() => { playSfx("tap"); window.location.hash = "/paint-by-numbers/house"; }}><img src={designUrl("p-house")} alt="" draggable={false} /></button>
+        </>
+      ) : (
+        <>
+          <PictureButton label="Blank Canvas" art="p-blank" x={22 + (size.width - 1152) / 4} y={678} w={522} h={165} onClick={() => { window.location.hash = "/paint-by-numbers/free"; }} />
+          <PictureButton label="My House" art="p-house" right={26 + (size.width - 1152) / 4} y={680} w={554} h={163} onClick={() => { window.location.hash = "/paint-by-numbers/house"; }} />
+        </>
+      )}
       {phase === "win" && <WinPanel stars={3} title="Beautiful!" onDone={exit} />}
     </PaintStage>
   );

@@ -41,6 +41,24 @@ test("a mismatch costs one heart, and no hearts means a gentle try again", async
   await expect(page.getByRole("status")).toHaveAttribute("aria-label", "6 hearts left");
 });
 
+test("bigger levels have no hearts and never end early", async ({ page }) => {
+  await page.goto("#/memory-cards/3");
+  await expect(page.getByRole("status")).toHaveAttribute("aria-label", "8 hearts left");
+  await page.goto("#/memory-cards/4");
+  await expect(page.locator(".memory-card")).toHaveCount(16);
+  await expect(page.locator(".hearts")).toHaveCount(0);
+  const order = await arts(page);
+  const other = order.findIndex((a) => a !== order[0]);
+  for (let i = 0; i < 12; i++) {
+    await page.locator(".memory-card").nth(0).tap();
+    await page.locator(".memory-card").nth(other).tap();
+    await expect(page.locator(".memory-card.up")).toHaveCount(0);
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await solve(page);
+  await expect(page.getByRole("button", { name: "Done" })).toBeVisible();
+});
+
 test("levels 10 and 11 fit 50 and 80 cards on screen, freshly shuffled", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 690 });
   for (const [level, count] of [[10, 50], [11, 80]] as const) {

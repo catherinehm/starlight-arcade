@@ -16,7 +16,7 @@ export interface GameProgress {
 }
 
 // ---------- Shared salon drawer ----------
-export type DrawerId = "colours" | "patterns" | "stickers" | "shapes" | "face" | "hair-style" | "hair-colour" | "eyes" | "cheeks" | "lips" | null;
+export type DrawerId = "colours" | "patterns" | "stickers" | "shapes" | "face" | "hair-style" | "hair-colour" | "eyes" | "cheeks" | "lips" | "accessories" | null;
 export type ColourFamily = "pastel" | "light" | "dark" | "bold" | "neon" | "metallic";
 export interface ColourSwatch {
   id: string;

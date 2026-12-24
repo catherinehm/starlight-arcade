@@ -23,6 +23,7 @@ export default function MemoryCards({ levelId, goHome, exit, complete }: GamePro
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const limit = config.allowedErrors;
   const restart = () => {
     clearTimeout(timer.current);
     setCards(dealCards(config.cardSet));
@@ -44,7 +45,7 @@ export default function MemoryCards({ levelId, goHome, exit, complete }: GamePro
       setMatched(next);
       setOpen([]);
       if (next.size === config.cardSet.length) {
-        complete(starsFor(errors, config.allowedErrors));
+        complete(starsFor(errors, config.allowedErrors, config.cardSet.length));
         timer.current = setTimeout(() => setEnd("win"), 900);
       }
     } else {
@@ -53,12 +54,12 @@ export default function MemoryCards({ levelId, goHome, exit, complete }: GamePro
       timer.current = setTimeout(() => {
         playSfx("oops");
         setOpen([]);
-        if (nextErrors >= config.allowedErrors) setEnd("lose");
+        if (limit !== null && nextErrors >= limit) setEnd("lose");
       }, 950);
     }
   };
 
-  const hearts = config.allowedErrors - errors;
+  const hearts = (limit ?? 0) - errors;
   return (
     <Stage size={size} backdrop="plate-memory" className="memory">
       <PictureButton label="Home" art="home-memory" x={22} y={14} w={120} h={118} onClick={goHome} />
@@ -69,13 +70,15 @@ export default function MemoryCards({ levelId, goHome, exit, complete }: GamePro
         </div>
         <div className="ribbon"><Art markup={icon("sparkle")} /><b>{config.isMega ? "80-Card Mega Level" : config.theme}</b><Art markup={icon("sparkle")} /></div>
       </div>
-      <div className="hearts" role="status" aria-label={`${hearts} hearts left`} style={{ right: 214 + (size.width - 1152) * 0.2 }}>
-        <span style={{ "--n": Math.min(config.allowedErrors, config.allowedErrors > 20 ? 10 : Math.ceil(config.allowedErrors / 2)) } as CSSProperties}>
-          {Array.from({ length: config.allowedErrors }, (_, i) => <img key={i} src={designUrl("heart")} alt="" className={i < hearts ? "" : "gone"} />)}
-        </span>
-        <b>Allowed Errors</b>
-      </div>
-      <PictureButton label="Shuffle and start again" art="shuffle" right={16} y={46} w={178} h={68} sfx="swish" onClick={restart} />
+      {limit !== null && (
+        <div className="hearts" role="status" aria-label={`${hearts} hearts left`} style={{ right: 214 + (size.width - 1152) * 0.2 }}>
+          <span style={{ "--n": Math.ceil(limit / 2) } as CSSProperties}>
+            {Array.from({ length: limit }, (_, i) => <img key={i} src={designUrl("heart")} alt="" className={i < hearts ? "" : "gone"} />)}
+          </span>
+          <b>Allowed Errors</b>
+        </div>
+      )}
+      <PictureButton label="Shuffle and start again" art="shuffle" right={16} y={size.wide ? 28 : 46} w={size.wide ? 230 : 178} h={size.wide ? 88 : 68} sfx="swish" onClick={restart} />
       <div className="card-area" style={{ width: size.width - 40 }}>
         <div className="card-grid" style={{ "--cols": config.columns, "--rows": config.rows } as CSSProperties}>
           {cards.map((card, i) => {
@@ -90,7 +93,7 @@ export default function MemoryCards({ levelId, goHome, exit, complete }: GamePro
           })}
         </div>
       </div>
-      {end === "win" && <WinPanel stars={starsFor(errors, config.allowedErrors)} onDone={exit} />}
+      {end === "win" && <WinPanel stars={starsFor(errors, config.allowedErrors, config.cardSet.length)} onDone={exit} />}
       {end === "lose" && <TryAgainPanel onRetry={restart} onExit={exit} />}
     </Stage>
   );

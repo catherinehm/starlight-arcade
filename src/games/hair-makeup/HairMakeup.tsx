@@ -1,20 +1,24 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { designUrl } from "../../shared/art/design";
 import { icon } from "../../shared/art/icons";
 import { playSfx } from "../../shared/audio/audio";
 import { readLocal, removeLocal, writeLocal } from "../../shared/storage/storage";
 import type { ColourSwatch, DrawerId, GameProps } from "../../shared/types";
 import { Art } from "../../shared/ui/Art";
-import { UiIcon } from "../../shared/ui/Buttons";
+import { ChunkyButton, UiIcon } from "../../shared/ui/Buttons";
 import { CreationShelf, StageShow, useUndoable } from "../../shared/ui/Salon";
 import { Choice, SlideScroll } from "../../shared/ui/SidePanel";
 import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
-import { CHARACTER_VIEWBOX, characterMarkup, freshLook, type HairMakeupLook, type Look, NO_CHEEKS, NO_EYES, NO_LIPS, oneColour } from "./character";
+import { CHARACTER_VIEWBOX, freshLook, type HairMakeupLook, type Look, NO_CHEEKS, NO_EYES, NO_LIPS, oneColour } from "./character";
+import { ACCESSORIES, ACCESSORY_COLOURS, type Accessory, type AccessoryKind, accessoryArt, accessoryById, putOn, type Worn, wornTransform } from "./data/accessories";
 import { type CharacterFace, faceById, FACES } from "./data/faces";
 import { HAIR_COLOURS } from "./data/hairColours";
-import { HAIR_ZONES, HAIRSTYLES, type HairZone, hairstyleById } from "./data/hairstyles";
+import { CUTS, HAIR_ZONES, HAIRSTYLES, type HairZone, hairstyleById } from "./data/hairstyles";
 import { BLUSHES, CHEEK_STICKERS, type CheekMakeup, EYESHADOWS, type EyeMakeup, LINER_STYLES, LIP_COLOURS, type LipMakeup } from "./data/makeup";
+import { svgPoint } from "../../shared/ui/svgPoint";
+import { Girl, useCharacter } from "./Girl";
 import { saveLook } from "./lookbook";
+import { covers } from "./tints";
 import "./hair.css";
 
 interface Draft {
@@ -24,16 +28,24 @@ interface Draft {
 type Section = HairZone | "all";
 const DRAFT_KEY = "look-draft";
 /** The section buttons on the scroll, with their painted pictures. */
-const SECTIONS: [Section, label: string, art: string][] = [
-  ["all", "All hair", "z-head"], ["base", "Crown", "z-crown"], ["bangs", "Fringe", "z-pink"], ["streaks", "Streaks", "z-tips"], ["underlayer", "Underneath", "z-purple"], ["tips", "Tips", "z-bob"],
+const SECTIONS: [Section, label: string, art: string, short: string][] = [
+  ["all", "All hair", "z-head", "All"], ["base", "Crown", "z-crown", "Crown"], ["bangs", "Fringe", "z-pink", "Fringe"], ["streaks", "Streaks", "z-tips", "Streak"], ["underlayer", "Underneath", "z-purple", "Under"], ["tips", "Tips", "z-bob", "Tips"],
 ];
+/** Painted hair from front to back, for finding what a finger touched. */
+const LAYERS: [layer: string, zone: HairZone][] = [["streaks", "streaks"], ["bangs", "bangs"], ["under", "underlayer"], ["tips", "tips"], ["base", "base"]];
+const KINDS: [AccessoryKind, string][] = [["clips", "Clips"], ["hats", "Headwear"], ["glasses", "Glasses"]];
 const TOOLS: [DrawerId, label: string, art: string, y: number][] = [
-  ["hair-style", "Hair Style", "h-style", 203], ["hair-colour", "Hair Colour", "h-colour", 295], ["eyes", "Eyes", "h-eyes", 383], ["cheeks", "Cheeks", "h-cheeks", 470], ["lips", "Lips", "h-lips", 557],
+  ["hair-style", "Hair Style", "h-style", 146], ["hair-colour", "Hair Colour", "h-colour", 231], ["accessories", "Accessories", "", 316], ["eyes", "Eyes", "h-eyes", 401], ["cheeks", "Cheeks", "h-cheeks", 486], ["lips", "Lips", "h-lips", 571],
 ];
 /** The approved picture shows the open tool in lilac and the others in teal. */
 const pillArt = (art: string, open: boolean) => (art === "h-style" ? (open ? art : `${art}-off`) : open ? `${art}-on` : art);
 const CLOSE = { eyes: "110 176 126 126", cheeks: "112 244 116 116", lips: "190 272 108 108" };
 
+/** A dotted ring that shows which accessory is picked up. */
+const ringOf = (id: string) => {
+  const [x, y, w, h] = (accessoryById(id)?.box ?? "-40 -40 80 80").split(" ").map(Number);
+  return { cx: x + w / 2, cy: y + h / 2, rx: w * 0.46, ry: h * 0.46 };
+};
 const Label = ({ children }: { children: ReactNode }) => <h2>{children}</h2>;
 
 function Dots({ colours, selected, allowNone, onPick }: { colours: ColourSwatch[]; selected?: string; allowNone?: () => void; onPick: (c: ColourSwatch) => void }) {
@@ -49,8 +61,9 @@ function Dots({ colours, selected, allowNone, onPick }: { colours: ColourSwatch[
   );
 }
 
+const NATURAL = Object.fromEntries(FACES.map((f) => [f.id, freshLook(f.id)]));
 function Portrait({ face }: { face: CharacterFace }) {
-  return face.portrait ? <img src={designUrl(face.portrait)} alt="" draggable={false} /> : <Art markup={characterMarkup(freshLook(face.id), `chip-${face.id}`)} viewBox="50 -20 380 380" />;
+  return face.portrait ? <img src={designUrl(face.portrait)} alt="" draggable={false} /> : <Girl look={NATURAL[face.id]} uid={`chip-${face.id}`} viewBox="50 -20 380 380" />;
 }
 
 export default function HairMakeup({ goHome }: GameProps) {
@@ -67,7 +80,63 @@ export default function HairMakeup({ goHome }: GameProps) {
     writeLocal(DRAFT_KEY, { look, editing });
   }, [look, editing]);
 
-  const drawing = useMemo(() => characterMarkup(look, "main"), [look]);
+  const drawing = useCharacter(look, "main", undefined, true);
+  const worn = look.accessories ?? [];
+  const [active, setActive] = useState<number | null>(null);
+  const girl = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ index: number; dx: number; dy: number; moved: boolean } | null>(null);
+  const spot = (event: { clientX: number; clientY: number }) => svgPoint(girl.current!, { x: event.clientX, y: event.clientY });
+  const setWorn = (list: Worn[]) => (l: Look): Look => ({ ...l, accessories: list });
+  const tweak = (index: number, change: (w: Worn) => Worn) => (l: Look): Look => ({ ...l, accessories: (l.accessories ?? []).map((w, i) => (i === index ? change(w) : w)) });
+  const wear = (item: Accessory) => {
+    const next = putOn(worn, item.id);
+    if (next === worn) return;
+    history.change(setWorn(next));
+    setActive(next.length - 1);
+  };
+  const open = (id: DrawerId) => {
+    setDrawer(id);
+    setActive(null);
+  };
+  const lift = (event: ReactPointerEvent<SVGGElement>, index: number) => {
+    if (!event.isPrimary) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const at = spot(event);
+    drag.current = { index, dx: worn[index].x - at.x, dy: worn[index].y - at.y, moved: false };
+    setActive(index);
+  };
+  const carry = (event: ReactPointerEvent) => {
+    const d = drag.current;
+    if (!d || !event.isPrimary) return;
+    const at = spot(event);
+    const [x, y] = [Math.min(490, Math.max(0, at.x + d.dx)), Math.min(510, Math.max(-60, at.y + d.dy))];
+    if (!d.moved) {
+      if (Math.hypot(x - worn[d.index].x, y - worn[d.index].y) < 5) return;
+      d.moved = true;
+      history.mark();
+    }
+    history.replace(tweak(d.index, (w) => ({ ...w, x, y })));
+  };
+  const drop = () => { drag.current = null; };
+  /** Touching her hair opens the colours for that very part of it. */
+  const touchHair = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!event.isPrimary) return;
+    if (active !== null) return setActive(null);
+    const at = spot(event);
+    const { cut } = hairstyleById(look.hairstyleId);
+    const shown = (layer: string) => {
+      if (cut === "long") return covers(layer, at.x, at.y);
+      if (layer === "under" || layer === "tips") return false;
+      return covers(layer, at.x, at.y) && document.createElement("canvas").getContext("2d")!.isPointInPath(new Path2D(CUTS[cut].clip), at.x, at.y);
+    };
+    const drawn = (event.target as Element).closest("[data-zone]")?.getAttribute("data-zone") as HairZone | undefined;
+    const found = LAYERS.find(([layer]) => shown(layer))?.[1] ?? drawn;
+    if (!found) return;
+    playSfx("tap");
+    setDrawer("hair-colour");
+    setSection(found);
+  };
   const eyes = (patch: Partial<EyeMakeup>) => history.change((l) => ({ ...l, makeup: { ...l.makeup, eyes: { ...l.makeup.eyes, ...patch } } }));
   const cheeks = (patch: Partial<CheekMakeup>) => history.change((l) => ({ ...l, makeup: { ...l.makeup, cheeks: { ...l.makeup.cheeks, ...patch } } }));
   const lips = (patch: Partial<LipMakeup>) => history.change((l) => ({ ...l, makeup: { ...l.makeup, lips: { ...l.makeup.lips, ...patch } } }));
@@ -82,9 +151,13 @@ export default function HairMakeup({ goHome }: GameProps) {
       return { ...l, characterFaceId: to.id, hairstyleId: natural && l.hairstyleId === from.hairstyleId ? to.hairstyleId : l.hairstyleId, hairZones: natural ? to.hair : l.hairZones };
     });
 
+  /** One small picture per hairstyle, redrawn only when the face or colours change. */
+  const styled = useMemo(() => Object.fromEntries(HAIRSTYLES.map((h) => [h.id, { ...look, accessories: [], hairstyleId: h.id }])), [look.characterFaceId, look.hairZones, look.makeup]);
   const erase = () => {
     const face = faceById(look.characterFaceId);
-    if (drawer === "hair-style") history.change((l) => ({ ...l, hairstyleId: face.hairstyleId }));
+    setActive(null);
+    if (drawer === "accessories") history.change(setWorn([]));
+    else if (drawer === "hair-style") history.change((l) => ({ ...l, hairstyleId: face.hairstyleId }));
     else if (drawer === "hair-colour") history.change((l) => ({ ...l, hairZones: section === "all" ? face.hair : { ...l.hairZones, [section]: face.hair[section] } }));
     else if (drawer === "eyes") eyes({ ...NO_EYES, eyeshadowColour: undefined });
     else if (drawer === "cheeks") cheeks({ ...NO_CHEEKS, blushColour: undefined });
@@ -98,17 +171,19 @@ export default function HairMakeup({ goHome }: GameProps) {
         title="Lookbook"
         itemName="Look"
         newArt={icon("makeupbrush")}
-        draw={(saved) => <Art markup={characterMarkup(saved, `l${saved.id}`)} viewBox={CHARACTER_VIEWBOX} />}
+        draw={(saved) => <Girl look={saved} uid={`l${saved.id}`} viewBox={CHARACTER_VIEWBOX} />}
         goHome={goHome}
         onBack={() => setView("salon")}
         onNew={() => {
           removeLocal(DRAFT_KEY);
           history.reset(freshLook(look.characterFaceId));
+          setActive(null);
           setEditing(undefined);
           setView("salon");
         }}
         onEdit={({ id, createdAt, thumbnailDataUrl: _unused, ...saved }) => {
           history.reset(saved);
+          setActive(null);
           setEditing({ id, createdAt });
           setView("salon");
         }}
@@ -116,7 +191,8 @@ export default function HairMakeup({ goHome }: GameProps) {
     );
 
   const { eyes: eyeLook, cheeks: cheekLook, lips: lipLook } = look.makeup;
-  const preview = (patch: Partial<Look["makeup"]>, uid: string) => characterMarkup({ ...look, makeup: { ...look.makeup, ...patch } }, uid);
+  const preview = (patch: Partial<Look["makeup"]>, uid: string, viewBox: string) => <Girl look={{ ...look, makeup: { ...look.makeup, ...patch } }} uid={uid} viewBox={viewBox} part="face" />;
+  const held = active === null ? undefined : worn[active];
   // On wider iPads the girl moves towards the middle and the scroll grows.
   const spare = Math.max(0, size.width - 1152);
   const shift = spare * 0.42;
@@ -126,7 +202,15 @@ export default function HairMakeup({ goHome }: GameProps) {
     <Stage size={size} className="hair" backdrop="plate-hair">
       <h1 className="sr-only">Hair & Makeup</h1>
       <div className="girl" style={{ left: 278 + shift }}>
-        <svg viewBox={CHARACTER_VIEWBOX} role="img" aria-label="Your character" data-testid="character" dangerouslySetInnerHTML={{ __html: drawing }} />
+        <svg ref={girl} viewBox={CHARACTER_VIEWBOX} role="img" aria-label="Your character" data-testid="character" onPointerDown={touchHair}>
+          <g dangerouslySetInnerHTML={{ __html: drawing }} />
+          {worn.map((w, i) => (
+            <g key={i} className="worn" data-accessory={w.id} transform={wornTransform(w)} onPointerDown={(e) => lift(e, i)} onPointerMove={carry} onPointerUp={drop} onPointerCancel={drop}>
+              {active === i && <ellipse {...ringOf(w.id)} className="worn-ring" />}
+              <g dangerouslySetInnerHTML={{ __html: accessoryArt(w.id, w.colour) }} />
+            </g>
+          ))}
+        </svg>
       </div>
       <PictureButton label="Home" art="home-hair" x={14} y={14} w={119} h={117} onClick={goHome} />
       <div className="face-row" style={{ left: 212 + shift * 0.6, width: 512 + spare * 0.3 }}>
@@ -138,13 +222,13 @@ export default function HairMakeup({ goHome }: GameProps) {
         ))}
       </div>
       {TOOLS.map(([id, label, art, y]) => (
-        <button key={id} type="button" className="pill" aria-label={label} aria-expanded={drawer === id} style={{ top: y }} onClick={() => { playSfx("tap"); setDrawer(id); }}>
-          <img src={designUrl(pillArt(art, drawer === id))} alt="" draggable={false} />
+        <button key={id} type="button" className="pill" aria-label={label} aria-expanded={drawer === id} style={{ top: y }} onClick={() => { playSfx("tap"); open(id); }}>
+          {art ? <img src={designUrl(pillArt(art, drawer === id))} alt="" draggable={false} /> : <span className="made-pill"><i><Art markup={icon("bow", { colour: "#8A63C9" })} /></i><b>{label}</b></span>}
         </button>
       ))}
-      <PictureButton label="Erase" art="h-erase" x={23} y={642} w={271} h={80} sfx="swish" onClick={erase} />
-      {history.canUndo && <button type="button" className="round-tool lilac" aria-label="Undo" style={{ left: 26, top: 748 }} onClick={() => { playSfx("tap"); history.undo(); }}><UiIcon name="undo" /></button>}
-      <PictureButton label="Done" art="h-done" x={305 + shift} y={707} w={452} h={133} sfx="sparkle" onClick={() => setView("showcase")} />
+      <PictureButton label="Erase" art="h-erase" x={23} y={656} w={271} h={80} sfx="swish" onClick={erase} />
+      {history.canUndo && <button type="button" className="round-tool lilac" aria-label="Undo" style={{ left: 26, top: 752 }} onClick={() => { playSfx("tap"); setActive(null); history.undo(); }}><UiIcon name="undo" /></button>}
+      <PictureButton label="Done" art="h-done" x={305 + shift} y={707} w={452} h={133} sfx="sparkle" onClick={() => { setActive(null); setView("showcase"); }} />
 
       <section className="scroll-panel drawer" aria-label={`${TOOLS.find(([id]) => id === drawer)?.[1]} drawer`} style={{ width: panel }}>
         <div className="paper" />
@@ -153,8 +237,8 @@ export default function HairMakeup({ goHome }: GameProps) {
           {drawer === "hair-colour" && (
             <>
               <div className="sections" role="group" aria-label="Section Picker">
-                {SECTIONS.map(([id, label, art]) => (
-                  <button key={id} type="button" aria-label={label} aria-pressed={section === id} onClick={() => { playSfx("tap"); setSection(id); }}><img src={designUrl(art)} alt="" draggable={false} /></button>
+                {SECTIONS.map(([id, label, art, short]) => (
+                  <button key={id} type="button" aria-label={label} aria-pressed={section === id} onClick={() => { playSfx("tap"); setSection(id); }}><img src={designUrl(art)} alt="" draggable={false} /><span>{short}</span></button>
                 ))}
               </div>
               <div className="scroll-area">
@@ -167,9 +251,27 @@ export default function HairMakeup({ goHome }: GameProps) {
               <SlideScroll key="hair-style">
                 <div className="choice-grid tall two">
                   {HAIRSTYLES.map((h) => (
-                    <Choice key={h.id} label={h.label} selected={h.id === look.hairstyleId} viewBox={CHARACTER_VIEWBOX} art={characterMarkup({ ...look, hairstyleId: h.id }, `style-${h.id}`)} onClick={() => history.change((l) => ({ ...l, hairstyleId: hairstyleById(h.id).id }))} />
+                    <Choice key={h.id} label={h.label} selected={h.id === look.hairstyleId} onClick={() => history.change((l) => ({ ...l, hairstyleId: h.id }))}>
+                      <Girl look={styled[h.id]} uid={`style-${h.id}`} viewBox={CHARACTER_VIEWBOX} />
+                    </Choice>
                   ))}
                 </div>
+              </SlideScroll>
+            </div>
+          )}
+          {drawer === "accessories" && (
+            <div className="scroll-area">
+              <SlideScroll key="accessories">
+                {KINDS.map(([kind, title]) => (
+                  <div key={kind}>
+                    <Label>{title}</Label>
+                    <div className="choice-grid tall square">
+                      {ACCESSORIES.filter((a) => a.kind === kind).map((a) => (
+                        <Choice key={a.id} label={a.label} selected={worn.some((w) => w.id === a.id)} viewBox={a.box} art={accessoryArt(a.id)} onClick={() => wear(a)} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </SlideScroll>
             </div>
           )}
@@ -181,7 +283,7 @@ export default function HairMakeup({ goHome }: GameProps) {
                 <Label>Eyeliner</Label>
                 <div className="choice-grid tall square">
                   {LINER_STYLES.map((linerStyle) => (
-                    <Choice key={linerStyle} label={`Liner ${linerStyle.replace("-", " ")}`} selected={eyeLook.linerStyle === linerStyle} viewBox={CLOSE.eyes} art={preview({ eyes: { ...eyeLook, linerStyle } }, `lin-${linerStyle}`)} onClick={() => eyes({ linerStyle })} />
+                    <Choice key={linerStyle} label={`Liner ${linerStyle.replace("-", " ")}`} selected={eyeLook.linerStyle === linerStyle} onClick={() => eyes({ linerStyle })}>{preview({ eyes: { ...eyeLook, linerStyle } }, `lin-${linerStyle}`, CLOSE.eyes)}</Choice>
                   ))}
                 </div>
                 <Label>Sparkle</Label>
@@ -199,7 +301,7 @@ export default function HairMakeup({ goHome }: GameProps) {
                 <Dots colours={BLUSHES} selected={cheekLook.blushColour} allowNone={() => cheeks({ blushColour: undefined })} onPick={(c) => cheeks({ blushColour: c.id })} />
                 <Label>Stickers and shimmer</Label>
                 <div className="choice-grid tall square">
-                  <Choice label="No cheek sticker" selected={cheekLook.cheekStickers.length === 0} viewBox={CLOSE.cheeks} art={preview({ cheeks: { ...cheekLook, cheekStickers: [] } }, "ch-none")} onClick={() => cheeks({ cheekStickers: [] })} />
+                  <Choice label="No cheek sticker" selected={cheekLook.cheekStickers.length === 0} onClick={() => cheeks({ cheekStickers: [] })}>{preview({ cheeks: { ...cheekLook, cheekStickers: [] } }, "ch-none", CLOSE.cheeks)}</Choice>
                   <Choice label="Cheek shimmer" selected={cheekLook.shimmer} art={icon("sparkle")} onClick={() => cheeks({ shimmer: !cheekLook.shimmer })} />
                   {CHEEK_STICKERS.map((s) => (
                     <Choice key={s} label={`Cheek ${s}`} selected={cheekLook.cheekStickers[0]?.stickerId === s} art={icon(s)} onClick={() => cheeks({ cheekStickers: [0, 1].map(() => ({ stickerId: s, x: 0, y: 6, scale: 1, rotation: 0 })) })} />
@@ -217,7 +319,7 @@ export default function HairMakeup({ goHome }: GameProps) {
                 <div className="choice-grid tall square">
                   {(["none", "gloss", "lipstick"] as const).map((finish) => {
                     const next: LipMakeup = { ...lipLook, finish, colour: finish === "none" ? undefined : (lipLook.colour ?? "candy-pink") };
-                    return <Choice key={finish} label={`Lips ${finish}`} selected={lipLook.finish === finish} viewBox={CLOSE.lips} art={preview({ lips: next }, `lip-${finish}`)} onClick={() => lips(next)} />;
+                    return <Choice key={finish} label={`Lips ${finish}`} selected={lipLook.finish === finish} onClick={() => lips(next)}>{preview({ lips: next }, `lip-${finish}`, CLOSE.lips)}</Choice>;
                   })}
                   <Choice label="Lip sparkle" selected={lipLook.sparkle} art={icon("sparkle")} onClick={() => lips({ sparkle: !lipLook.sparkle, ...(lipLook.finish === "none" && { finish: "gloss", colour: "candy-pink" }) })} />
                 </div>
@@ -226,13 +328,26 @@ export default function HairMakeup({ goHome }: GameProps) {
           )}
         </div>
       </section>
+      {held && active !== null && (
+        <div className="worn-tools" role="group" aria-label="Accessory tools" style={{ left: 305 + shift }}>
+          <div className="worn-row">
+            <ChunkyButton label="Smaller" icon="minus" onClick={() => history.change(tweak(active, (w) => ({ ...w, scale: Math.max(0.5, w.scale - 0.15) })))} />
+            <ChunkyButton label="Bigger" icon="plus" onClick={() => history.change(tweak(active, (w) => ({ ...w, scale: Math.min(2, w.scale + 0.15) })))} />
+            <ChunkyButton label="Turn" icon="replay" onClick={() => history.change(tweak(active, (w) => ({ ...w, rotation: (w.rotation + 15) % 360 })))} />
+            <ChunkyButton label="Remove" icon="trash" onClick={() => { history.change(setWorn(worn.filter((_, i) => i !== active))); setActive(null); }} />
+          </div>
+          <div className="worn-row colours">
+            {ACCESSORY_COLOURS.map((c) => <button key={c} type="button" className="worn-colour" aria-label={`Accessory colour ${c}`} aria-pressed={(held.colour ?? accessoryById(held.id)?.colour) === c} onClick={() => { playSfx("tap"); history.change(tweak(active, (w) => ({ ...w, colour: c }))); }}><i style={{ background: c }} /></button>)}
+          </div>
+        </div>
+      )}
       <PictureButton label="Showcase" art="h-showcase" right={lower.right - 5} y={582} w={354} h={116} sfx="sparkle" onClick={() => setView("showcase")} />
       <PictureButton label="Lookbook" art="h-lookbook" right={lower.right - 3} y={704} w={347} h={106} onClick={() => setView("lookbook")} />
       {view === "showcase" && (
         <StageShow
           label="Style Showcase"
           kind="showcase"
-          picture={<Art markup={characterMarkup(look, "show")} viewBox={CHARACTER_VIEWBOX} />}
+          picture={<Girl look={look} uid="show" viewBox={CHARACTER_VIEWBOX} />}
           durationMs={5000}
           onDone={() => {
             void saveLook(look, editing).then((saved) => {
