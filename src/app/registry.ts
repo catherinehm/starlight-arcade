@@ -1,0 +1,14 @@
+import type { GameDef } from "../shared/types";
+import { TILE_ART } from "./tileArt";
+
+/** The seven mini games, in Home Screen order: four on top, three below. */
+export const GAMES: GameDef[] = [
+  { id: "memory-cards", title: "Memory Cards", colour: "#9FD3F2", tileArt: TILE_ART["memory-cards"] },
+  { id: "nail-salon", title: "Nail Salon", colour: "#C3B6EE", tileArt: TILE_ART["nail-salon"] },
+  { id: "hair-makeup", title: "Hair & Makeup", colour: "#FBE3B0", tileArt: TILE_ART["hair-makeup"] },
+  { id: "paint-by-numbers", title: "Paint by Numbers", colour: "#A9E8C5", tileArt: TILE_ART["paint-by-numbers"] },
+  { id: "unicorn-flying", title: "Unicorn Flying", colour: "#9FD3F2", tileArt: TILE_ART["unicorn-flying"] },
+  { id: "maths", title: "Maths", colour: "#C3B6EE", tileArt: TILE_ART.maths },
+  { id: "find-game", title: "Find Game", colour: "#8FE3DC", tileArt: TILE_ART["find-game"] },
+];
+export const gameById = (id: string) => GAMES.find((game) => game.id === id);

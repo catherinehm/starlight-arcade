@@ -1,0 +1,17 @@
+:root {
+  --teal: #5fc9c3;
+  --aqua: #8fe3dc;
+  --sky: #9fd3f2;
+  --lavender: #c3b6ee;
+  --purple: #9c86d9;
+  --blush: #f6b8cc;
+  --cream: #fff8ee;
+  --ink: #3e4a6b;
+  --star: #ffd66b;
+  --success: #7ed6a5;
+
+  --font: "Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --radius: 28px;
+  --touch: 64px;
+  --shadow: 0 6px 0 rgb(62 74 107 / 0.22);
+}
