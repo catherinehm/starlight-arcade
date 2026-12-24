@@ -1,10 +1,12 @@
-import { circle, ellipse, heartPath, line, path, rect, starPath, twinklePath } from "../../../shared/art/svg";
+import { circle, darken, ellipse, heartPath, line, path, rect, starPath, twinklePath } from "../../../shared/art/svg";
 
 export const NAIL_PATTERNS_MIN = 15;
 export interface NailPattern {
   id: string;
   /** How many colours the player chooses, with the starting colours. */
   defaults: string[];
+  /** Belongs at the nail's tip, so it turns over with the nail. */
+  tip?: boolean;
   /** Fills x -34..34, y -76..82; the nail shape clips it. `uid` keeps gradient names unique. */
   draw: (colours: string[], uid: string) => string;
 }
@@ -17,11 +19,11 @@ export const NAIL_PATTERNS: NailPattern[] = [
   { id: "stripes", defaults: ["snow-white"], draw: ([a]) => range(-90, 100, 16).map((y) => line(`M-40 ${y + 14}L40 ${y - 14}`, a, 6)).join("") },
   { id: "polka-dots", defaults: ["snow-white"], draw: ([a]) => scatter(17, 13, (x, y) => circle(x, y, 4, a)) },
   { id: "hearts", defaults: ["ruby-red"], draw: ([a]) => scatter(23, 18, (x, y) => path(heartPath(x, y, 7), a)) },
-  { id: "stars", defaults: ["sunshine"], draw: ([a]) => scatter(23, 18, (x, y) => path(starPath(x, y, 8), a)) },
+  { id: "stars", defaults: ["gold"], draw: ([a]) => scatter(26, 21, (x, y) => path(starPath(x, y, 8.5), a, `stroke="${darken(a, 0.2)}" stroke-width="1" stroke-linejoin="round"`)) },
   { id: "swirls", defaults: ["violet", "snow-white"], draw: ([a, b]) => scatter(30, 25, (x, y, i) => line(`M${x} ${y}c4 -5 9 1 5 6c-6 6 -16 1 -13 -8c3 -10 20 -11 23 1`, i % 2 ? a : b, 3.2, 'stroke-linecap="round"')) },
-  { id: "ombre", defaults: ["violet"], draw: ([a], uid) => `<linearGradient id="${uid}o" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="${a}"/><stop offset=".85" stop-color="${a}" stop-opacity="0"/></linearGradient>${rect(-40, -76, 80, 160, 0, `url(#${uid}o)`)}` },
-  { id: "glitter-tips", defaults: ["gold"], draw: ([a]) => scatter(9, 6, (x, y, i) => (y > 26 - ((i * 13) % 34) ? "" : i % 5 === 0 ? path(twinklePath(x, y, 6), "#fff") : circle(x, y, 2.6, a))) },
-  { id: "french-tips", defaults: ["snow-white"], draw: ([a]) => path("M-40 -80H40V-6Q0 22 -40 -6Z", a) },
+  { id: "ombre", tip: true, defaults: ["violet"], draw: ([a], uid) => `<linearGradient id="${uid}o" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="${a}"/><stop offset=".85" stop-color="${a}" stop-opacity="0"/></linearGradient>${rect(-40, -76, 80, 160, 0, `url(#${uid}o)`)}` },
+  { id: "glitter-tips", tip: true, defaults: ["gold"], draw: ([a]) => scatter(9, 6, (x, y, i) => (y > 26 - ((i * 13) % 34) ? "" : i % 5 === 0 ? path(twinklePath(x, y, 6), "#fff") : circle(x, y, 2.6, a))) },
+  { id: "french-tips", tip: true, defaults: ["snow-white"], draw: ([a]) => path("M-40 -80H40V-6Q0 22 -40 -6Z", a) },
   { id: "checkers", defaults: ["jet-black"], draw: ([a]) => range(-76, 84, 12).flatMap((y, r) => range(-36 + (r % 2) * 12, 38, 24).map((x) => rect(x, y, 12, 12, 0, a))).join("") },
   { id: "waves", defaults: ["snow-white", "teal"], draw: ([a, b]) => range(-76, 90, 13).map((y, i) => line(`M-40 ${y}q10 -10 20 0t20 0t20 0t20 0`, i % 2 ? a : b, 5)).join("") },
   { id: "zigzags", defaults: ["snow-white", "hot-pink"], draw: ([a, b]) => range(-76, 90, 15).map((y, i) => line(`M-42 ${y}l12 10l12 -10l12 10l12 -10l12 10l12 -10l12 10`, i % 2 ? a : b, 5)).join("") },

@@ -59,7 +59,8 @@ for (const [width, height] of [[1024, 690], [1080, 750], [1366, 954]]) {
           const r = b.getBoundingClientRect();
           if (!r.width || getComputedStyle(b).visibility === "hidden") continue;
           const name = `${route || "home"}: ${b.getAttribute("aria-label") ?? b.textContent}`;
-          if (Math.min(b.offsetWidth, b.offsetHeight) < 63) out.push(`${name} is ${b.offsetWidth}x${b.offsetHeight}`);
+          // Measured on screen, after scaling. 44 is Apple's smallest finger size; the approved designs set the rest.
+          if (Math.min(r.width, r.height) < 44) out.push(`${name} is ${Math.round(r.width)}x${Math.round(r.height)}`);
           let scroller = b.parentElement;
           while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflow)) scroller = scroller.parentElement;
           if (!scroller && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(`${name} is off screen`);

@@ -1,4 +1,4 @@
-import { circle as c, darken, ellipse as e, face, group, heartPath, INK, lighten, line as l, type Mood, NS, path as p, rect as r, starPath, twinklePath } from "./svg.ts";
+import { circle as c, darken, ellipse as e, face, group, heartPath, INK, lighten, line as l, type Mood, NS, path as p, soften, rect as r, starPath, twinklePath } from "./svg.ts";
 
 export interface IconOptions {
   colour?: string;
@@ -123,10 +123,17 @@ const DEFS = {
 export type IconName = keyof typeof DEFS;
 export const ICON_NAMES = Object.keys(DEFS) as IconName[];
 
+const DRAWN = new Map<string, string>();
 /** SVG markup for an icon in a 0 0 100 100 box. */
 export function icon(name: IconName, options: IconOptions = {}): string {
   const [colour, draw] = DEFS[name] as [string, Draw];
-  return `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${draw(options.colour ?? colour, options.mood ?? "happy")}</g>`;
+  const key = `${name}|${options.colour ?? colour}|${options.mood ?? "happy"}`;
+  let drawn = DRAWN.get(key);
+  if (!drawn) {
+    drawn = `<g stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${soften(draw(options.colour ?? colour, options.mood ?? "happy"))}</g>`;
+    DRAWN.set(key, drawn);
+  }
+  return drawn;
 }
 
 export const svgDoc = (body: string, viewBox = "0 0 100 100", size = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" ${size}>${body}</svg>`;

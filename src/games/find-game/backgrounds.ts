@@ -1,5 +1,6 @@
+import { designUrl } from "../../shared/art/design.ts";
 import { icon, type IconName } from "../../shared/art/icons.ts";
-import { circle, darken, ellipse, group, heartPath, INK, lighten, line, NS, path, rect, starPath, twinklePath } from "../../shared/art/svg.ts";
+import { circle, darken, ellipse, group, heartPath, lighten, line, NS, path, rect, soften, starPath, twinklePath } from "../../shared/art/svg.ts";
 
 export const SCENE_WIDTH = 1080;
 export const SCENE_HEIGHT = 620;
@@ -50,6 +51,9 @@ export const BACKGROUNDS: Record<string, Look> = {
   "makeup-studio": { layout: "parlour", style: "wood", wall: "#F9D3DF", floor: "#E3D8F8", wood: "#C78BB8", cloth: "#8FE3DC", motif: "hearts", prop: "lipstick" },
 };
 
+/** Rooms painted for the approved design; the others are drawn by the code below. */
+export const PAINTINGS: Record<string, string> = { "nail-salon": "scene-nail" };
+
 /** Colours run past the picture's edges, so any iPad shape is filled. */
 const wide = (y: number, h: number, fill: string) => rect(-400, y, SCENE_WIDTH + 800, h, 0, fill, NS);
 
@@ -92,6 +96,12 @@ function table({ x, w, y }: Ledge, look: Look): string {
 
 /** The room or place behind the clutter, as SVG markup in the SCENE_BOX. */
 export function backgroundArt(id: string): string {
+  const painting = PAINTINGS[id];
+  if (painting) {
+    // The painting, with its own reflection either side so any iPad shape is filled.
+    const image = `<image href="${designUrl(painting)}" width="1080" height="810"/>`;
+    return `${group("scale(-1 1)", image)}${group("translate(2160 0) scale(-1 1)", image)}${image}<linearGradient id="carpet" x2="0" y2="1"><stop stop-color="#4BA9AD" stop-opacity="0"/><stop offset=".16" stop-color="#4BA9AD"/></linearGradient>${rect(-400, 586, SCENE_WIDTH + 800, 240, 0, "url(#carpet)", NS)}`;
+  }
   const look = BACKGROUNDS[id] ?? BACKGROUNDS["nail-salon"];
   const { ledges, table: top, floor, prop } = LAYOUTS[look.layout];
   const indoors = look.style === "wood";
@@ -101,6 +111,6 @@ export function backgroundArt(id: string): string {
     : wide(floor + 30, 700, look.floor) + path(`M-400 ${floor + 40}Q-120 ${floor - 40} 160 ${floor + 10}T700 ${floor}T1200 ${floor + 6}T1500 ${floor + 30}V${floor + 60}H-400Z`, look.floor, NS);
   const { x, y, s } = prop;
   // A faded shop sign, so it is never mistaken for something to find.
-  const sign = indoors ? circle(x, y, s * 0.52, look.wood, `stroke="${INK}" stroke-width="4"`) + circle(x, y, s * 0.44, "#FFF8EE", `stroke="${INK}" stroke-width="3"`) + `<g opacity=".4">${group(`translate(${x - s * 0.33} ${y - s * 0.33}) scale(${s * 0.0066})`, icon(look.prop))}</g>` : "";
-  return `${wide(-400, floor + 440, look.wall)}${motif(look, floor)}${ground}${sign}<g stroke="${INK}" stroke-width="3.5" stroke-linejoin="round">${table(top, look)}${ledges.map((l) => ledge(l, look)).join("")}</g>`;
+  const sign = indoors ? circle(x, y, s * 0.52, look.wood, 'stroke-width="3"') + circle(x, y, s * 0.44, "#FFF8EE", 'stroke-width="2"') + `<g opacity=".4">${group(`translate(${x - s * 0.33} ${y - s * 0.33}) scale(${s * 0.0066})`, icon(look.prop))}</g>` : "";
+  return soften(`${wide(-400, floor + 440, look.wall)}${motif(look, floor)}${ground}${sign}<g stroke-width="2.4" stroke-linejoin="round">${table(top, look)}${ledges.map((l) => ledge(l, look)).join("")}</g>`);
 }

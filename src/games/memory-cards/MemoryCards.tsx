@@ -1,18 +1,19 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { twinklePath, heartPath } from "../../shared/art/svg";
+import { designUrl } from "../../shared/art/design";
+import { icon } from "../../shared/art/icons";
 import { playSfx } from "../../shared/audio/audio";
 import type { GameProps } from "../../shared/types";
 import { Art } from "../../shared/ui/Art";
-import { ChunkyButton, HomeButton, UiIcon } from "../../shared/ui/Buttons";
+import { UiIcon } from "../../shared/ui/Buttons";
 import { TryAgainPanel, WinPanel } from "../../shared/ui/RoundEnd";
+import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
 import { cardArt, MEMORY_LEVELS, starsFor } from "./levels";
 import "./memory.css";
 import { dealCards } from "./shuffle";
 
-const BACK = `<path d="${heartPath(50, 50, 24)}" fill="#fff"/><path d="${twinklePath(18, 20, 12)}" fill="#fff" opacity=".8"/><path d="${twinklePath(82, 80, 12)}" fill="#fff" opacity=".8"/>`;
-const HEART = `<path d="${heartPath(50, 50, 44)}" fill="currentColor" stroke="#3E4A6B" stroke-width="7"/>`;
 
 export default function MemoryCards({ levelId, goHome, exit, complete }: GameProps) {
+  const size = useStageSize();
   const config = MEMORY_LEVELS.find((l) => String(l.level) === levelId) ?? MEMORY_LEVELS[0];
   const [cards, setCards] = useState(() => dealCards(config.cardSet));
   const [open, setOpen] = useState<number[]>([]);
@@ -59,36 +60,31 @@ export default function MemoryCards({ levelId, goHome, exit, complete }: GamePro
 
   const hearts = config.allowedErrors - errors;
   return (
-    <main className="screen memory">
-      <header className="topbar">
-        <HomeButton onClick={goHome} />
-        <div className="level-badge" aria-label={`Level ${config.level} of 11`}>
-          <UiIcon name="star" />
-          <b>{config.level}</b>
-          <span className="level-dots">
-            {MEMORY_LEVELS.map((l) => (
-              <i key={l.level} className={`${l.level <= config.level ? "on" : ""} ${l.isMega ? "mega" : ""}`}>{l.isMega ? "80" : ""}</i>
-            ))}
-          </span>
+    <Stage size={size} backdrop="plate-memory" className="memory">
+      <PictureButton label="Home" art="home-memory" x={22} y={14} w={120} h={118} onClick={goHome} />
+      <div className="memory-title" style={{ left: 172 + (size.width - 1152) / 2 }}>
+        <div className="level-cloud"><svg viewBox="0 0 200 70" aria-hidden="true"><path d="M26 62C0 62 -2 30 24 28C28 8 56 4 68 14C82 -4 118 -4 130 13C146 3 172 10 176 28C202 30 200 62 174 62C160 70 142 68 134 64C118 72 84 72 68 64C56 70 38 68 26 62Z" fill="#2B9196" stroke="#8ADAD4" strokeWidth="2.5" /></svg><span>Level {config.level}</span></div>
+        <div className="level-row" role="img" aria-label={`Level ${config.level} of 11`}>
+          {MEMORY_LEVELS.map((l) => <UiIcon key={l.level} name="star" className={l.level === config.level ? "now" : l.level < config.level ? "past" : "later"} />)}
         </div>
-        <span className="grow" />
-        <div className="hearts" role="status" aria-label={`${hearts} hearts left`} style={{ "--n": Math.min(config.allowedErrors, 15) } as CSSProperties}>
-          {Array.from({ length: config.allowedErrors }, (_, i) => (
-            <Art key={i} markup={HEART} className={i < hearts ? "" : "gone"} />
-          ))}
-        </div>
-        <ChunkyButton label="Shuffle and start again" icon="shuffle" onClick={restart} sfx="swish" />
-      </header>
-      <div className="card-area">
+        <div className="ribbon"><Art markup={icon("sparkle")} /><b>{config.isMega ? "80-Card Mega Level" : config.theme}</b><Art markup={icon("sparkle")} /></div>
+      </div>
+      <div className="hearts" role="status" aria-label={`${hearts} hearts left`} style={{ right: 214 + (size.width - 1152) * 0.2 }}>
+        <span style={{ "--n": Math.min(config.allowedErrors, config.allowedErrors > 20 ? 10 : Math.ceil(config.allowedErrors / 2)) } as CSSProperties}>
+          {Array.from({ length: config.allowedErrors }, (_, i) => <img key={i} src={designUrl("heart")} alt="" className={i < hearts ? "" : "gone"} />)}
+        </span>
+        <b>Allowed Errors</b>
+      </div>
+      <PictureButton label="Shuffle and start again" art="shuffle" right={16} y={46} w={178} h={68} sfx="swish" onClick={restart} />
+      <div className="card-area" style={{ width: size.width - 40 }}>
         <div className="card-grid" style={{ "--cols": config.columns, "--rows": config.rows } as CSSProperties}>
-          {cards.map((card) => {
+          {cards.map((card, i) => {
             const isMatched = matched.has(card.artId);
             const up = isMatched || open.includes(card.key);
+            const back = (i + Math.floor(i / config.columns) * ((config.columns + 1) % 2)) % 2 ? "back-purple" : "back-teal";
             return (
               <button key={card.key} type="button" aria-label={up ? card.artId.split("|")[0] : "Card"} data-art={card.artId} className={`memory-card ${up ? "up" : ""} ${isMatched ? "matched" : ""}`} onClick={() => flip(card.key)}>
-                <span key={up ? "front" : "back"} className={up ? "card-front" : "card-back"}>
-                  <Art markup={up ? cardArt(card.artId).image : BACK} viewBox="-4 -4 108 108" />
-                </span>
+                {up ? <span key="front" className="card-front"><Art markup={cardArt(card.artId).image} viewBox="0 0 100 100" /></span> : <span key="back" className="card-back" style={{ backgroundImage: `url(${designUrl(back)})` }} />}
               </button>
             );
           })}
@@ -96,6 +92,6 @@ export default function MemoryCards({ levelId, goHome, exit, complete }: GamePro
       </div>
       {end === "win" && <WinPanel stars={starsFor(errors, config.allowedErrors)} onDone={exit} />}
       {end === "lose" && <TryAgainPanel onRetry={restart} onExit={exit} />}
-    </main>
+    </Stage>
   );
 }

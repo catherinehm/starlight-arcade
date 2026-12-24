@@ -1,4 +1,4 @@
-import { circle, darken, ellipse, INK, lighten, line, path, twinklePath } from "./svg.ts";
+import { circle, darken, ellipse, INK, lighten, line, path, soften, twinklePath } from "./svg.ts";
 
 export interface PegasusColours { coat?: string; mane?: string; mane2?: string; wing?: string; horn?: string }
 export const PEGASUS_BOX = "0 0 200 160";
@@ -7,7 +7,7 @@ export const PEGASUS_BOX = "0 0 200 160";
 export function pegasus({ coat = "#FFF8EE", mane = "#C3B6EE", mane2 = "#F6B8CC", wing = "#9FD3F2", horn = "#FFD66B" }: PegasusColours = {}, flap = 1): string {
   const shade = darken(coat, 0.14);
   const hoof = darken(mane, 0.2);
-  return `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  return `<g stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${soften(`
 ${path("M52 82C22 62 0 86 8 122C18 110 22 124 34 114C34 102 44 98 56 98Z", mane)}${path("M52 88C32 82 18 96 24 118C32 112 38 106 56 100Z", mane2)}
 ${path("M66 104L56 136L69 140L82 110Z", shade)}${path("M56 136L52 146L66 149L69 140Z", hoof)}${path("M120 106L138 132L148 124L136 98Z", shade)}${path("M138 132L146 142L156 132L148 124Z", hoof)}
 ${ellipse(94, 90, 47, 27, coat)}
@@ -20,5 +20,5 @@ ${path("M150 19C140 24 136 34 140 46C148 44 156 36 156 24Z", mane)}
 ${circle(163, 45, 4.5, INK, 'stroke="none"')}${circle(164.6, 43.4, 1.6, "#fff", 'stroke="none"')}${ellipse(170, 57, 5, 3.2, "#F59AB5", 'stroke="none"')}${line("M176 63Q180 65 183 61", INK, 2.4)}
 <g transform="translate(100 80) scale(1 ${flap.toFixed(2)}) translate(-100 -80)">${path("M86 84C62 66 44 40 24 26C40 20 56 24 66 32C60 20 58 14 56 6C84 10 116 34 118 76Q104 92 86 84Z", wing)}${path("M92 82C78 66 70 46 66 32C88 40 106 56 110 78Z", lighten(wing, 0.35))}${path("M100 80C96 66 90 56 84 48C98 54 110 62 114 78Z", lighten(wing, 0.7))}</g>
 ${path(twinklePath(76, 98, 7), lighten(mane2, 0.2), 'stroke-width="1.5"')}
-</g>`;
+`)}</g>`;
 }

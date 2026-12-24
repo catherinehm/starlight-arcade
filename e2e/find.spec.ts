@@ -26,7 +26,7 @@ test("stage 1, bonus +2, done, then play again or Scramble", async ({ page }) =>
   await page.goto("#/find-game/nail-salon");
   await expect(page.locator("[data-item]").first()).toBeAttached();
   expect(await page.locator("[data-item]").count()).toBeGreaterThan(100);
-  await expect(page.getByRole("button", { name: "Scramble" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Scramble" })).toBeDisabled();
   await findSome(page, 3);
   await expect(page.getByText(/^[1-3]\/5$/).first()).toBeVisible();
 

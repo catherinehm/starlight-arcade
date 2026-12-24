@@ -4,7 +4,6 @@ import { playSfx, setAudioPrefs } from "../shared/audio/audio";
 import { loadProgress, loadSettings, saveProgress, saveSettings, withCompletion } from "../shared/storage/storage";
 import type { GameDef } from "../shared/types";
 import { Art } from "../shared/ui/Art";
-import { HomeButton } from "../shared/ui/Buttons";
 import { Sparkles } from "../shared/ui/Sparkles";
 import { HomeScreen } from "./HomeScreen";
 import { MiniGameLanding } from "./MiniGameLanding";
@@ -27,17 +26,7 @@ function GameScreen({ game, levelId, go }: { game: GameDef; levelId?: string; go
   );
 
   if (game.landing && !levelId) return <MiniGameLanding game={game} onHome={goHome} onPlay={(id) => go(game.id, id)} />;
-  if (!game.component)
-    return (
-      <main className="screen">
-        <Sparkles seed={4} />
-        <header className="topbar">
-          <HomeButton onClick={goHome} />
-          <h1 className="banner">{game.title}</h1>
-        </header>
-        <Art markup={game.tileArt} viewBox="0 0 200 150" className="soon-art" />
-      </main>
-    );
+  if (!game.component) return null;
   const Game = game.component;
   return (
     <Suspense fallback={<main className="screen"><Sparkles /></main>}>

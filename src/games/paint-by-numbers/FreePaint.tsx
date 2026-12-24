@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { icon, svgDataUrl, svgDoc } from "../../shared/art/icons";
-import { INK, path } from "../../shared/art/svg";
+import { path } from "../../shared/art/svg";
 import { playSfx } from "../../shared/audio/audio";
 import { readLocal, removeLocal, writeLocal } from "../../shared/storage/storage";
 import type { GameProps } from "../../shared/types";
 import { Art } from "../../shared/ui/Art";
-import { ChunkyButton, HomeButton } from "../../shared/ui/Buttons";
-import { SwatchGrid, useUndoable } from "../../shared/ui/Salon";
-import { Sparkles } from "../../shared/ui/Sparkles";
-import { BLANK, PAINTS, type PaintPicture, savePainting, thumbArt } from "./pictures";
+import { ChunkyButton } from "../../shared/ui/Buttons";
+import { useUndoable } from "../../shared/ui/Salon";
+import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
+import { PaintStage, pictureFrame } from "./PaintStage";
+import { BLANK, LINE, PAINTS, type PaintPicture, savePainting, thumbArt } from "./pictures";
 import { type Point, usePanZoom } from "./usePanZoom";
 import { viewBoxOf } from "./zoom";
 
@@ -16,30 +17,31 @@ interface Stroke { colour: string; width: number; d: string }
 interface Painting { fills: Record<number, string>; strokes: Stroke[] }
 const EMPTY: Painting = { fills: {}, strokes: [] };
 const BRUSHES = [4, 10, 22];
-const BUCKET = `<g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${path("M24 40L52 12L86 46L52 80Q46 84 40 80L22 60Q16 52 24 40Z", "#C3B6EE")}${path("M22 48L82 48L52 80Q46 84 40 80L22 60Z", "#5FC9C3")}${path("M88 58Q100 78 88 84Q76 78 88 58Z", "#5FC9C3")}</g>`;
+const BUCKET = `<g stroke="#FFF8EA" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${path("M24 40L52 12L86 46L52 80Q46 84 40 80L22 60Q16 52 24 40Z", "#C3B6EE")}${path("M22 48L82 48L52 80Q46 84 40 80L22 60Z", "#5FC9C3")}${path("M88 58Q100 78 88 84Q76 78 88 58Z", "#5FC9C3")}</g>`;
 const strokeArt = (s: Stroke) => `<path d="${s.d}" fill="none" stroke="${s.colour}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 export function BlankChooser({ goHome, exit }: GameProps) {
+  const size = useStageSize();
   return (
-    <main className="screen">
-      <Sparkles seed={8} />
-      <header className="topbar">
-        <HomeButton onClick={goHome} />
-        <ChunkyButton label="Back" icon="back" onClick={exit} />
-        <h1 className="banner">Blank Canvas</h1>
-      </header>
-      <div className="level-scroll blanks">
+    <Stage size={size} plate="plate-landing" centre className="landing">
+      <h1 className="banner">Blank Canvas</h1>
+      <div className="level-scroll with-extras">
         {BLANK.map((b) => (
           <button key={b.id} type="button" className="level-card" aria-label={b.title} onClick={() => { playSfx("sparkle"); window.location.hash = `/paint-by-numbers/${b.id}`; }}>
-            <Art markup={thumbArt(b.id)} viewBox="-14 2 128 96" className="blank-art" />
+            <span className="level-picture blank-art"><Art markup={thumbArt(b.id)} viewBox="-14 14 128 72" /></span>
           </button>
         ))}
       </div>
-    </main>
+      <PictureButton label="Home" art="home-landing" x={26} y={12} w={165} h={163} onClick={goHome} />
+      <ChunkyButton label="Back" icon="back" className="stage-back" onClick={exit} />
+      <PictureButton label="My House" art="p-house" x={299} y={704} w={554} h={150} onClick={() => { window.location.hash = "/paint-by-numbers/house"; }} />
+    </Stage>
   );
 }
 
 export function FreePaint({ picture, goHome }: GameProps & { picture: PaintPicture }) {
+  const stage = useStageSize();
+  const { pad, ...frame } = pictureFrame(stage);
   const key = `free.${picture.id}`;
   const art = useUndoable<Painting>(() => readLocal(key, EMPTY));
   const [tool, setTool] = useState<"brush" | "bucket" | "eraser">("brush");
@@ -88,6 +90,7 @@ export function FreePaint({ picture, goHome }: GameProps & { picture: PaintPictu
     },
   };
   const zoom = usePanZoom({
+    pad,
     draw: tool === "bucket" ? undefined : draw,
     onTap: (_at, target) => {
       const id = Number(target.closest("[data-region]")?.getAttribute("data-region") ?? 0);
@@ -102,7 +105,7 @@ export function FreePaint({ picture, goHome }: GameProps & { picture: PaintPictu
     setSaving(true);
     const base = `<rect width="480" height="360" fill="${fills[0] ?? "#fff"}"/>` + picture.regions.map((r) => `<path d="${r.path}" fill-rule="evenodd" fill="${fills[r.id] ?? "#fff"}"/>`).join("");
     const strokeLayer = strokes.map(strokeArt).join("");
-    const lines = `<g fill="none" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round">${picture.regions.map((r) => `<path d="${r.path}"/>`).join("")}</g>${picture.details}`;
+    const lines = `<g fill="none" stroke="${LINE}" stroke-width="2.4" stroke-linejoin="round">${picture.regions.map((r) => `<path d="${r.path}"/>`).join("")}</g>${picture.details}`;
     const doc = (body: string) => svgDataUrl(svgDoc(body, picture.viewBox, 'width="480" height="360"'));
     try {
       await savePainting({ pictureId: picture.id, kind: "free", fills, freeStrokesDataUrl: doc(strokeLayer), imageDataUrl: doc(base + strokeLayer + lines) });
@@ -115,44 +118,50 @@ export function FreePaint({ picture, goHome }: GameProps & { picture: PaintPictu
   };
 
   return (
-    <main className="screen paint">
-      <header className="topbar">
-        <HomeButton onClick={goHome} />
-        <ChunkyButton label="Back" icon="back" onClick={() => { window.location.hash = "/paint-by-numbers/free"; }} />
-        <h1 className="sr-only">{picture.title}</h1>
-        <div className="brushes" role="group" aria-label="Tools">
-          <ChunkyButton label="Brush" aria-pressed={tool === "brush"} onClick={() => setTool("brush")}><Art markup={icon("makeupbrush", { colour: colour.hex })} className="ui-icon" /></ChunkyButton>
-          {picture.regions.length > 0 && <ChunkyButton label="Fill" aria-pressed={tool === "bucket"} onClick={() => setTool("bucket")}><Art markup={BUCKET} className="ui-icon" /></ChunkyButton>}
-          <ChunkyButton label="Rubber" icon="erase" aria-pressed={tool === "eraser"} onClick={() => setTool("eraser")} />
-          {BRUSHES.map((b, i) => (
-            <ChunkyButton key={b} label={["Small", "Medium", "Large"][i]} aria-pressed={size === i} className="brush-size" onClick={() => setSize(i)}>
-              <i style={{ width: 10 + i * 13, height: 10 + i * 13 }} />
-            </ChunkyButton>
-          ))}
-        </div>
-        <span className="grow" />
-        <ChunkyButton label="Undo" icon="undo" disabled={!art.canUndo} onClick={art.undo} />
-        <ChunkyButton label="Zoom out" icon="minus" disabled={zoom.view.k <= 1} onClick={() => zoom.zoomBy(1 / 1.6)} />
-        <ChunkyButton label="Zoom in" icon="plus" disabled={zoom.view.k >= 6} onClick={() => zoom.zoomBy(1.6)} />
-        <ChunkyButton label="Finished" icon="check" colour="var(--success)" disabled={blank || saving} onClick={() => void finish()} />
-      </header>
-      <div className="paint-body">
-        <div className="easel">
+    <PaintStage
+      size={stage}
+      title={picture.title}
+      goHome={goHome}
+      zoom={zoom}
+      picture={
+        <div className="easel" style={frame}>
           <svg ref={zoom.svg} viewBox={viewBoxOf(zoom.view)} {...zoom.handlers} data-testid="picture">
-            <rect data-region="0" width="480" height="360" fill={fills[0] ?? "#fff"} />
-            {picture.regions.map((r) => <path key={r.id} data-region={r.id} d={r.path} fillRule="evenodd" fill={fills[r.id] ?? "#fff"} />)}
-            <g pointerEvents="none">
-              <g dangerouslySetInnerHTML={{ __html: strokes.map(strokeArt).join("") }} />
-              <path ref={livePath} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              <g fill="none" stroke={INK} strokeWidth="2.4" strokeLinejoin="round">{picture.regions.map((r) => <path key={r.id} d={r.path} />)}</g>
-              <g dangerouslySetInnerHTML={{ __html: picture.details }} />
+            <clipPath id="canvas"><rect width="480" height="360" /></clipPath>
+            <g clipPath="url(#canvas)">
+              <rect data-region="0" width="480" height="360" fill={fills[0] ?? "#fff"} />
+              {picture.regions.map((r) => <path key={r.id} data-region={r.id} d={r.path} fillRule="evenodd" fill={fills[r.id] ?? "#fff"} />)}
+              <g pointerEvents="none">
+                <g dangerouslySetInnerHTML={{ __html: strokes.map(strokeArt).join("") }} />
+                <path ref={livePath} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <g fill="none" stroke={LINE} strokeWidth="2.4" strokeLinejoin="round">{picture.regions.map((r) => <path key={r.id} d={r.path} />)}</g>
+                <g dangerouslySetInnerHTML={{ __html: picture.details }} />
+              </g>
             </g>
           </svg>
         </div>
-        <div className="pots free-pots">
-          <SwatchGrid colours={PAINTS} selected={colour.id} onPick={(c) => { setColour(c); if (tool === "eraser") setTool("brush"); }} />
+      }
+      palette={
+        <div className="pots">
+          {PAINTS.map((c) => <button key={c.id} type="button" className="pot" aria-label={c.id} aria-pressed={colour.id === c.id} style={{ background: c.hex }} onClick={() => { playSfx("tap"); setColour(c); if (tool === "eraser") setTool("brush"); }} />)}
         </div>
+      }
+    >
+      <div className="stitched teal" role="group" aria-label="Tools" style={{ left: 22, width: stage.width - 22 - 510 }}>
+        <ChunkyButton label="Brush" aria-pressed={tool === "brush"} onClick={() => setTool("brush")}><Art markup={icon("makeupbrush", { colour: colour.hex })} className="ui-icon" /></ChunkyButton>
+        {picture.regions.length > 0 && <ChunkyButton label="Fill" aria-pressed={tool === "bucket"} onClick={() => setTool("bucket")}><Art markup={BUCKET} className="ui-icon" /></ChunkyButton>}
+        <ChunkyButton label="Rubber" icon="erase" aria-pressed={tool === "eraser"} onClick={() => setTool("eraser")} />
+        <span className="gap" />
+        {BRUSHES.map((b, i) => (
+          <ChunkyButton key={b} label={["Small", "Medium", "Large"][i]} aria-pressed={size === i} className="brush-size" onClick={() => setSize(i)}>
+            <i style={{ width: 12 + i * 15, height: 12 + i * 15 }} />
+          </ChunkyButton>
+        ))}
       </div>
-    </main>
+      <div className="stitched lilac" style={{ right: 26, width: 470 }}>
+        <ChunkyButton label="Back" icon="back" onClick={() => { window.location.hash = "/paint-by-numbers/free"; }} />
+        <ChunkyButton label="Undo" icon="undo" disabled={!art.canUndo} onClick={art.undo} />
+        <ChunkyButton label="Finished" icon="check" className="wide" disabled={blank || saving} onClick={() => void finish()} />
+      </div>
+    </PaintStage>
   );
 }

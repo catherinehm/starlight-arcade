@@ -49,12 +49,12 @@ function lift(scene: FindScene, order: FindObjectInstance[], object: FindObjectI
   return index > from;
 }
 
-const instance = (itemId: string, anchorSlot: number, n: string, rng: Rng): FindObjectInstance => ({
+const instance = (itemId: string, anchorSlot: number, n: string, rng: Rng, size = 1): FindObjectInstance => ({
   instanceId: n,
   itemId,
   anchorSlot,
   rotation: Math.round((rng() * 2 - 1) * 38),
-  scale: Math.round((0.86 + rng() * 0.26) * 100) / 100,
+  scale: Math.round((0.86 + rng() * 0.26) * size * 100) / 100,
   found: false,
 });
 
@@ -66,7 +66,7 @@ export function createState(scene: FindScene, seed: number, timesCompleted = 0):
   const clutterCount = slots.length - SPARE_SLOTS - wanted.length;
   const clutter: string[] = [];
   while (clutter.length < clutterCount) clutter.push(...shuffled(scene.clutterItemIds, rng));
-  const objects = [...wanted, ...clutter.slice(0, clutterCount)].map((itemId, i) => instance(itemId, slots[i], `o${i}`, rng));
+  const objects = [...wanted, ...clutter.slice(0, clutterCount)].map((itemId, i) => instance(itemId, slots[i], `o${i}`, rng, scene.itemScale));
   return { sceneId: scene.id, stage: 1, scrambleSeed: seed, objects: arrange(scene, objects, scene.stage1Targets, rng), stage1Targets: scene.stage1Targets, bonusTargets: [], completed: false, timesCompleted };
 }
 
@@ -96,7 +96,7 @@ export function find(scene: FindScene, state: FindSceneState, instanceId: string
   const bonusTargets = shuffled(scene.bonusPool, rng).slice(0, 2);
   const used = new Set(objects.map((o) => o.anchorSlot));
   const free = shuffled(scene.anchorSlots.map((_, i) => i).filter((i) => !used.has(i)), rng);
-  const added = bonusTargets.map((t, i) => instance(t.itemId, free[i], `bonus${i}`, rng));
+  const added = bonusTargets.map((t, i) => instance(t.itemId, free[i], `bonus${i}`, rng, scene.itemScale));
   // Nothing already in the picture moves: each bonus object slips in at its own depth.
   for (const o of added) {
     const y = scene.anchorSlots[o.anchorSlot].y;

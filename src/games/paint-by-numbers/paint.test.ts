@@ -38,6 +38,12 @@ describe("zoom", () => {
     expect(pan({ x: 0, y: 0, k: 1 }, 50, 50)).toEqual({ x: 0, y: 0, k: 1 });
     expect(middle({ x: 0, y: 0, k: 1 })).toEqual({ x: 240, y: 180 });
   });
+  it("lets the picture be dragged clear of the buttons, but only once zoomed in", () => {
+    const pad = { l: 40, t: 20, r: 100, b: 80 };
+    expect(clampView({ x: -500, y: -500, k: 2 }, undefined, pad)).toEqual({ x: -20, y: -10, k: 2 });
+    expect(clampView({ x: 999, y: 999, k: 2 }, undefined, pad)).toEqual({ x: 290, y: 220, k: 2 });
+    expect(clampView({ x: 999, y: 999, k: 1 }, undefined, pad)).toEqual({ x: 0, y: 0, k: 1 });
+  });
 });
 
 it("house slots fill room by room", () => {

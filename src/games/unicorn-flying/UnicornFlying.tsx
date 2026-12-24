@@ -1,10 +1,10 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
-import { icon } from "../../shared/art/icons";
+import { designUrl } from "../../shared/art/design";
 import { playSfx } from "../../shared/audio/audio";
 import type { GameProps } from "../../shared/types";
-import { Art } from "../../shared/ui/Art";
-import { HomeButton, UiIcon } from "../../shared/ui/Buttons";
+import { UiIcon } from "../../shared/ui/Buttons";
 import { WinPanel } from "../../shared/ui/RoundEnd";
+import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
 import { type Flight, newFlight, starsFor, step } from "./engine";
 import { UNICORN_LEVELS, WORLD_HEIGHT } from "./levels";
 import { type Puff, render } from "./render";
@@ -15,6 +15,7 @@ const PUFF_COLOURS = ["#FFD66B", "#FFFFFF", "#F6B8CC", "#8FE3DC"];
 
 export default function UnicornFlying({ levelId, goHome, exit, complete }: GameProps) {
   const level = UNICORN_LEVELS.find((l) => String(l.level) === levelId) ?? UNICORN_LEVELS[0];
+  const size = useStageSize();
   const canvas = useRef<HTMLCanvasElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const held = useRef({ up: false, down: false });
@@ -36,8 +37,8 @@ export default function UnicornFlying({ levelId, goHome, exit, complete }: GameP
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     let scale = 1;
     const fit = () => {
-      el.width = Math.round(el.clientWidth * dpr);
-      el.height = Math.round(el.clientHeight * dpr);
+      el.width = Math.round(window.innerWidth * dpr);
+      el.height = Math.round(window.innerHeight * dpr);
       scale = el.height / WORLD_HEIGHT;
     };
     fit();
@@ -126,25 +127,20 @@ export default function UnicornFlying({ levelId, goHome, exit, complete }: GameP
   });
 
   return (
-    <main className="screen flying">
-      <canvas ref={canvas} data-testid="sky" aria-label={`Level ${level.level}, ${level.theme}`} role="img" />
-      <header className="topbar">
-        <HomeButton onClick={goHome} />
-        <div ref={bar} className="distance" role="progressbar" aria-label="Distance to friends" aria-valuemin={0} aria-valuemax={100}>
-          <span className="distance-fill" />
-          <Art markup={icon("unicorn")} viewBox="-3 -3 106 106" className="distance-me" />
-          <span className="distance-friends">
-            {(["bunny", "cat", "bear"] as const).map((n) => <Art key={n} markup={icon(n, { mood: "joy" })} viewBox="-3 -3 106 106" />)}
-          </span>
-        </div>
-        <div className="star-count" role="status" aria-label={`${stars} stars`}>
-          <UiIcon name="star" />
-          {stars}
-        </div>
-      </header>
-      <button type="button" className="fly-button up" aria-label="Up" {...hold("up")}><UiIcon name="up" /></button>
-      <button type="button" className="fly-button down" aria-label="Down" {...hold("down")}><UiIcon name="down" /></button>
-      {won && <WinPanel stars={starsFor(stars, level.starCount)} title="Friends!" friend="bunny" onDone={exit} />}
-    </main>
+    <Stage size={size} className="flying" behind={<canvas ref={canvas} data-testid="sky" aria-label={`Level ${level.level}, ${level.theme}`} role="img" />}>
+      <PictureButton label="Home" art="home-fly" x={22} y={14} w={144} h={146} onClick={goHome} />
+      <div className="fly-level">
+        <b>Level {level.level}</b>
+        <span>{UNICORN_LEVELS.map((l) => <i key={l.level} className={l.level <= level.level ? "on" : ""} />)}</span>
+      </div>
+      <div ref={bar} className="distance" role="progressbar" aria-label="Distance to friends" aria-valuemin={0} aria-valuemax={100} style={{ width: size.width - 580 - 40 }}>
+        <span className="distance-fill" />
+        <img src={designUrl("f-friends")} alt="" draggable={false} />
+      </div>
+      <div className="star-count" role="status" aria-label={`${stars} stars`}><UiIcon name="star" />{stars}</div>
+      <button type="button" className="fly-button up" aria-label="Up" {...hold("up")}><img src={designUrl("btn-up")} alt="" draggable={false} /></button>
+      <button type="button" className="fly-button down" aria-label="Down" {...hold("down")}><img src={designUrl("btn-down")} alt="" draggable={false} /></button>
+      {won && <WinPanel stars={starsFor(stars, level.starCount)} title="Friends!" friend="f-friends" onDone={exit} />}
+    </Stage>
   );
 }

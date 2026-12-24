@@ -6,12 +6,15 @@
   --purple: #9c86d9;
   --blush: #f6b8cc;
   --cream: #fff8ee;
-  --ink: #3e4a6b;
+  --ink: #1d5c74;
+  --rim: #fffaf0;
+  --button: radial-gradient(circle at 36% 22%, #86e2db, #45bdb8 78%);
+  --button-lilac: radial-gradient(circle at 36% 22%, #d3bcf3, #a07fd6 80%);
   --star: #ffd66b;
   --success: #7ed6a5;
 
   --font: "Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
   --radius: 28px;
   --touch: 64px;
-  --shadow: 0 6px 0 rgb(62 74 107 / 0.22);
+  --shadow: 0 5px 9px rgb(20 90 100 / 0.28);
 }

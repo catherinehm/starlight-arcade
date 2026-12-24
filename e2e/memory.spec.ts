@@ -18,7 +18,7 @@ test("finishing a level returns to the landing page, marks it done and unlocks t
   await solve(page);
   await page.getByRole("button", { name: "Done" }).tap();
   const first = page.getByRole("button", { name: /^Level 1,.*finished, play again/ });
-  await expect(first.locator(".level-stars")).toBeVisible();
+  await expect(first.locator(".level-badge")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Level 2/ })).toBeEnabled();
   await first.tap();
   await expect(page.locator(".memory-card")).toHaveCount(6);

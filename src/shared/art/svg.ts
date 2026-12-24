@@ -1,5 +1,5 @@
 /** Tiny helpers for building flat, rounded cartoon SVG as strings. */
-export const INK = "#3E4A6B";
+export const INK = "#4A3F66";
 
 export function mix(a: string, b: string, t: number): string {
   const parse = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -61,4 +61,30 @@ export function face(x: number, y: number, s = 1, mood: Mood = "happy"): string 
     cheeky: path("M-1 7Q3 16 6 6Z", "#F08BA8", NS) + line("M-6 5Q0 9 6 5", INK, 2.6),
   }[mood];
   return group(`translate(${x} ${y}) scale(${s})`, ellipse(-18, 7, 4.5, 3, "#F59AB5", NS) + ellipse(18, 7, 4.5, 3, "#F59AB5", NS) + eyes + mouth);
+}
+
+/** A deeper shade of the same colour, for outlines that match the painted artwork. */
+export function edge(fill: string): string {
+  const hex = fill.length === 4 ? `#${[...fill.slice(1)].map((h) => h + h).join("")}` : fill;
+  return mix(mix(hex, "#000000", 0.36), "#6b5a92", 0.2);
+}
+const SHAPE = /<(path|circle|ellipse|rect)\b([^>]*?)\/>/g;
+/** Gives flat shapes the soft, rounded look of the approved artwork: tinted outlines and a gentle glow. */
+export function soften(markup: string): string {
+  const used = new Set<string>();
+  const body = markup.replace(SHAPE, (whole, tag: string, attrs: string) => {
+    const fill = /\bfill="(#[0-9a-fA-F]{3,6})"/.exec(attrs)?.[1];
+    if (!fill || fill.toLowerCase() === INK.toLowerCase()) return whole;
+    const full = fill.length === 4 ? `#${[...fill.slice(1)].map((h) => h + h).join("")}` : fill;
+    let next = attrs;
+    if (next.includes(`stroke="${INK}"`)) next = next.replace(`stroke="${INK}"`, `stroke="${edge(full)}"`);
+    else if (!/\bstroke="/.test(next)) next += ` stroke="${edge(full)}"`;
+    if (!next.includes('stroke="none"')) {
+      used.add(full.toLowerCase());
+      next = next.replace(`fill="${fill}"`, `fill="url(#soft-${full.slice(1).toLowerCase()})"`);
+    }
+    return `<${tag}${next}/>`;
+  });
+  const glow = [...used].map((c) => `<radialGradient id="soft-${c.slice(1)}" cx=".36" cy=".26" r=".9"><stop stop-color="${mix(c, "#ffffff", 0.5)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${mix(mix(c, "#000000", 0.1), "#7a62b0", 0.14)}"/></radialGradient>`).join("");
+  return glow + body;
 }

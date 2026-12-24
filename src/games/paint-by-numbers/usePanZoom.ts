@@ -1,16 +1,17 @@
 import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
-import { clampView, middle, pan, START_VIEW, type View, zoomAt } from "./zoom";
+import { clampView, middle, type Pad, pan, PICTURE, START_VIEW, type View, zoomAt } from "./zoom";
 
 export interface Point { x: number; y: number }
 interface Options {
   onTap: (at: Point, target: Element) => void;
   /** When set, one finger draws instead of panning. */
   draw?: { start: (at: Point) => void; move: (at: Point) => void; end: () => void; cancel: () => void };
+  pad?: Pad;
 }
 const TAP_SLOP = 12;
 
 /** Tap, one-finger pan (or draw) and two-finger pinch on an SVG picture. */
-export function usePanZoom({ onTap, draw }: Options) {
+export function usePanZoom({ onTap, draw, pad }: Options) {
   const svg = useRef<SVGSVGElement>(null);
   const [view, setView] = useState<View>(START_VIEW);
   const fingers = useRef(new Map<number, Point>());
@@ -49,14 +50,14 @@ export function usePanZoom({ onTap, draw }: Options) {
       const factor = Math.hypot(now.x - other.x, now.y - other.y) / Math.max(1, Math.hypot(before.x - other.x, before.y - other.y));
       const centre = toPicture({ x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 });
       const s = scale();
-      setView((v) => pan(zoomAt(v, factor, centre), (now.x - before.x) / 2 / s, (now.y - before.y) / 2 / s));
+      setView((v) => pan(zoomAt(v, factor, centre, PICTURE, pad), (now.x - before.x) / 2 / s, (now.y - before.y) / 2 / s, pad));
     } else if (g.mode === "draw") {
       draw?.move(toPicture(now));
     } else if (g.mode === "press" || g.mode === "pan") {
       if (g.mode === "press" && Math.hypot(now.x - g.from.x, now.y - g.from.y) < TAP_SLOP) return;
       g.mode = "pan";
       const s = scale();
-      setView((v) => pan(v, (now.x - before.x) / s, (now.y - before.y) / s));
+      setView((v) => pan(v, (now.x - before.x) / s, (now.y - before.y) / s, pad));
     }
     fingers.current.set(event.pointerId, now);
   };
@@ -73,7 +74,7 @@ export function usePanZoom({ onTap, draw }: Options) {
     svg,
     view,
     scale,
-    zoomBy: (factor: number) => setView((v) => zoomAt(v, factor, middle(v))),
+    zoomBy: (factor: number) => setView((v) => zoomAt(v, factor, middle(v), PICTURE, pad)),
     reset: () => setView(clampView(START_VIEW)),
     handlers: { onPointerDown, onPointerMove, onPointerUp: (e: ReactPointerEvent<SVGSVGElement>) => finish(e, false), onPointerCancel: (e: ReactPointerEvent<SVGSVGElement>) => finish(e, true) },
   };

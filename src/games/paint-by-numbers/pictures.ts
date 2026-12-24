@@ -17,10 +17,14 @@ export interface PaintPicture {
   regions: PaintRegion[];
   palette: { number: number; hex: string }[];
   isBlankCanvas: boolean;
+  /** Fills the whole screen, over the painted meadow. */
+  bleed?: boolean;
   /** Pre-painted slivers below, and faces and outlines above, the paintable regions. */
   under: string;
   details: string;
 }
+/** The soft violet line around every shape. */
+export const LINE = "#6D5C9A";
 export interface HouseSlot { room: number; wall: number; slot: number }
 export interface SavedPainting {
   id: string;

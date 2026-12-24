@@ -1,6 +1,7 @@
 // Turns the drawings into numbered regions: node scripts/pictures.mjs
+// Name pictures to rebuild only those: node scripts/pictures.mjs unicorn-meadow. "thumbs" remakes just the small pictures.
 // Every shape is cut by the shapes on top of it, so regions never overlap and each one is a real, tappable area.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import pc from "polygon-clipping";
 import polylabel from "polylabel";
@@ -39,7 +40,7 @@ const flatten = (markup) =>
         if (d !== null) node.remove();
         return points;
       });
-      out.push({ rings, fill: el.getAttribute("fill"), stroke: style.stroke === "none" ? null : el.closest("[stroke]")?.getAttribute("stroke"), width: parseFloat(style.strokeWidth) * scale, opacity: Number(el.getAttribute("opacity") ?? 1), split: el.dataset.split, fills: el.dataset.fills?.split(","), auto: Boolean(el.closest("[data-auto]")) });
+      out.push({ rings, fill: el.getAttribute("fill"), stroke: style.stroke === "none" ? null : el.closest("[stroke]")?.getAttribute("stroke"), width: parseFloat(style.strokeWidth) * scale, opacity: Number(el.getAttribute("opacity") ?? 1), split: el.dataset.split, fills: el.dataset.fills?.split(","), auto: Boolean(el.closest("[data-auto]")), solid: Boolean(el.dataset.solid) });
     }
     return out;
   }, markup);
@@ -104,7 +105,18 @@ function cells(kind, fills, box) {
 }
 const boxOf = (rings) => { const pts = rings.flat(); return [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))]; };
 
-async function convert([id, title, theme, body], blank) {
+const LINE = "#6D5C9A";
+/** The finished picture, small, for the level cards. */
+async function thumbnail(picture) {
+  const hex = Object.fromEntries(picture.palette.map((q) => [q.number, q.hex]));
+  const back = picture.bleed ? `<image href="data:image/webp;base64,${readFileSync("public/assets/design/plate-paint.webp", "base64")}" width="${W}" height="${H}"/>` : "";
+  await page.setViewportSize({ width: 480, height: 360 });
+  await page.evaluate((html) => { document.body.style.margin = 0; document.body.innerHTML = html; }, `<svg viewBox="0 0 ${W} ${H}" width="480" height="360" style="display:block;background:#fff">${back}${picture.under}${picture.regions.map((r) => `<path d="${r.path}" fill-rule="evenodd" fill="${hex[r.colourNumber] ?? "#fff"}" stroke="${LINE}" stroke-width="${picture.isBlankCanvas ? 2 : 0.8}"/>`).join("")}${picture.details}</svg>`);
+  await page.waitForTimeout(picture.bleed ? 400 : 0);
+  await page.screenshot({ path: `${THUMBS}/${picture.id}.jpg`, type: "jpeg", quality: 84 });
+}
+
+async function convert([id, title, theme, body, bleed], blank) {
   const shapes = await flatten(body);
   const frame = [[[0, 0], [W, 0], [W, H], [0, H], [0, 0]]];
   let layers = []; // drawing order: { poly, fill } | { line } | { dot }
@@ -114,7 +126,7 @@ async function convert([id, title, theme, body], blank) {
     if (!rings.length) return;
     const size = rings.reduce((sum, q) => sum + area(q), 0);
     const tiny = polylabel([rings.reduce((a, b) => (area(b) > area(a) ? b : a))], 0.5).distance < MIN_RADIUS;
-    if (tiny || s.opacity < 1 || !s.stroke && size < 260) return layers.push({ dot: s.rings, fill: full(s.fill), opacity: s.opacity, stroke: s.stroke, width: s.width });
+    if (tiny || s.opacity < 1 || s.solid || !s.stroke && size < 260) return layers.push({ dot: s.rings, fill: full(s.fill), opacity: s.opacity, stroke: s.stroke, width: s.width });
     let poly;
     try { poly = pc.intersection(pc.union(...rings.map((q) => [q])), frame); } catch { return; }
     if (!poly.length) return;
@@ -155,7 +167,12 @@ async function convert([id, title, theme, body], blank) {
       }
       if (!seen) throw new Error(`${id}: could not cut a shape`);
       for (const poly of seen) {
-        const spot = polylabel(poly, 0.4);
+        let spot = polylabel(poly, 0.4);
+        // A full-screen picture keeps its numbers clear of the palette and the buttons.
+        if (bleed) {
+          const clear = pc.intersection(poly, [[[4, 4], [364, 4], [364, 278], [4, 278], [4, 4]]]).map((q) => polylabel(q, 0.4)).sort((a, b) => b.distance - a.distance)[0];
+          if (clear) spot = clear;
+        }
         if (spot.distance < 1.2) continue;
         regions.push({ poly, fill: layer.fill, spot });
       }
@@ -207,26 +224,30 @@ async function convert([id, title, theme, body], blank) {
   const palette = [...use.keys()].map((hex, i) => ({ number: i + 1, hex }));
   const numberOf = new Map(palette.map((q) => [q.hex, q.number]));
   const picture = {
-    id, title, theme, viewBox: `0 0 ${W} ${H}`, isBlankCanvas: blank,
+    id, title, theme, viewBox: `0 0 ${W} ${H}`, isBlankCanvas: blank, ...(bleed && { bleed: true }),
     palette: blank ? [] : palette,
     regions: big.map((r, i) => ({ id: i + 1, colourNumber: blank ? 0 : numberOf.get(alias.get(r.fill)), path: toPath(r.poly), label: ((q) => [round(q[0]), round(q[1]), round(q.distance)])(r.label ?? r.spot) })),
     under: slivers.map((r) => `<path d="${toPath(r.poly)}" fill="${blank ? "#fff" : r.fill}"/>`).join(""),
     details: details.join(""),
   };
   writeFileSync(`${OUT}/${id}.json`, JSON.stringify(picture));
-  const hex = Object.fromEntries(palette.map((q) => [q.number, q.hex]));
-  await page.setViewportSize({ width: 320, height: 240 });
-  await page.evaluate((html) => { document.body.style.margin = 0; document.body.innerHTML = html; }, `<svg viewBox="0 0 ${W} ${H}" width="320" height="240" style="display:block;background:#fff">${picture.under}${picture.regions.map((r) => `<path d="${r.path}" fill-rule="evenodd" fill="${hex[r.colourNumber] && !blank ? hex[r.colourNumber] : "#fff"}" stroke="#3E4A6B" stroke-width="${blank ? 2 : 0.8}"/>`).join("")}${picture.details}</svg>`);
-  await page.screenshot({ path: `${THUMBS}/${id}.jpg`, type: "jpeg", quality: 82 });
+  await thumbnail(picture);
   return { id, title, theme, blank, regions: big.length, colours: picture.palette.length, kb: Math.round(JSON.stringify(picture).length / 1024) };
 }
 
-rmSync(OUT, { recursive: true, force: true });
+if (process.argv[2] === "thumbs") {
+  for (const file of readdirSync(OUT)) await thumbnail(JSON.parse(readFileSync(`${OUT}/${file}`, "utf8")));
+  await browser.close();
+  process.exit(0);
+}
+const only = process.argv.slice(2);
+const wanted = (id) => !only.length || only.includes(id);
+if (!only.length) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 mkdirSync(THUMBS, { recursive: true });
 const report = [];
-for (const picture of PICTURES) report.push(await convert(picture, false));
-for (const [id, title, body] of BLANKS) report.push(await convert([id, title, "free paint", body], true));
+for (const picture of PICTURES) if (wanted(picture[0])) report.push(await convert(picture, false));
+for (const [id, title, body] of BLANKS) if (wanted(id)) report.push(await convert([id, title, "free paint", body], true));
 await browser.close();
-writeFileSync(`${OUT}/../index.json`, JSON.stringify(report.map(({ id, title, theme, blank }) => ({ id, title, theme, blank })), null, 1));
+if (!only.length) writeFileSync(`${OUT}/../index.json`, JSON.stringify(report.map(({ id, title, theme, blank }) => ({ id, title, theme, blank })), null, 1));
 console.table(report.map(({ theme: _t, title: _n, ...rest }) => rest));

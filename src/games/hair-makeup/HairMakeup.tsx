@@ -1,20 +1,20 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { designUrl } from "../../shared/art/design";
 import { icon } from "../../shared/art/icons";
-import { UI_ICONS } from "../../shared/art/uiIcons";
-import { group, INK, line, path, rect } from "../../shared/art/svg";
 import { playSfx } from "../../shared/audio/audio";
 import { readLocal, removeLocal, writeLocal } from "../../shared/storage/storage";
-import type { DrawerId, GameProps } from "../../shared/types";
+import type { ColourSwatch, DrawerId, GameProps } from "../../shared/types";
 import { Art } from "../../shared/ui/Art";
-import { ChunkyButton, HomeButton } from "../../shared/ui/Buttons";
-import { CreationShelf, OptionButton, ScrollDrawer, StageShow, SwatchGrid, ToolTile, useUndoable } from "../../shared/ui/Salon";
-import { Sparkles } from "../../shared/ui/Sparkles";
+import { UiIcon } from "../../shared/ui/Buttons";
+import { CreationShelf, StageShow, useUndoable } from "../../shared/ui/Salon";
+import { Choice, SlideScroll } from "../../shared/ui/SidePanel";
+import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
 import { CHARACTER_VIEWBOX, characterMarkup, freshLook, type HairMakeupLook, type Look, NO_CHEEKS, NO_EYES, NO_LIPS, oneColour } from "./character";
-import { faceById, FACES } from "./data/faces";
+import { type CharacterFace, faceById, FACES } from "./data/faces";
 import { HAIR_COLOURS } from "./data/hairColours";
 import { HAIR_ZONES, HAIRSTYLES, type HairZone, hairstyleById } from "./data/hairstyles";
 import { BLUSHES, CHEEK_STICKERS, type CheekMakeup, EYESHADOWS, type EyeMakeup, LINER_STYLES, LIP_COLOURS, type LipMakeup } from "./data/makeup";
-import { lookImage, saveLook } from "./lookbook";
+import { saveLook } from "./lookbook";
 import "./hair.css";
 
 interface Draft {
@@ -23,46 +23,51 @@ interface Draft {
 }
 type Section = HairZone | "all";
 const DRAFT_KEY = "look-draft";
-const SECTION_LABELS: Record<Section, string> = { all: "All hair", base: "Crown", bangs: "Fringe", streaks: "Streaks", tips: "Tips", underlayer: "Underneath" };
-const HEAD = "110 50 380 430";
-const CLOSE = { eyes: "186 236 114 114", cheeks: "176 320 120 90", lips: "250 366 100 70" };
+/** The section buttons on the scroll, with their painted pictures. */
+const SECTIONS: [Section, label: string, art: string][] = [
+  ["all", "All hair", "z-head"], ["base", "Crown", "z-crown"], ["bangs", "Fringe", "z-pink"], ["streaks", "Streaks", "z-tips"], ["underlayer", "Underneath", "z-purple"], ["tips", "Tips", "z-bob"],
+];
+const TOOLS: [DrawerId, label: string, art: string, y: number][] = [
+  ["hair-style", "Hair Style", "h-style", 203], ["hair-colour", "Hair Colour", "h-colour", 295], ["eyes", "Eyes", "h-eyes", 383], ["cheeks", "Cheeks", "h-cheeks", 470], ["lips", "Lips", "h-lips", 557],
+];
+/** The approved picture shows the open tool in lilac and the others in teal. */
+const pillArt = (art: string, open: boolean) => (art === "h-style" ? (open ? art : `${art}-off`) : open ? `${art}-on` : art);
+const CLOSE = { eyes: "110 176 126 126", cheeks: "112 244 116 116", lips: "190 272 108 108" };
 
-/** The same head with one section lit up. */
-function sectionArt(section: Section): string {
-  const look = freshLook("hana");
-  const hairZones = section === "all" ? oneColour("hot-pink") : { ...oneColour("snow"), [section]: "hot-pink" };
-  return characterMarkup({ ...look, hairstyleId: "layered-bob", hairZones }, `sec-${section}`);
+const Label = ({ children }: { children: ReactNode }) => <h2>{children}</h2>;
+
+function Dots({ colours, selected, allowNone, onPick }: { colours: ColourSwatch[]; selected?: string; allowNone?: () => void; onPick: (c: ColourSwatch) => void }) {
+  return (
+    <div className="dots">
+      {allowNone && <button type="button" className="swatch none" aria-label="No colour" aria-pressed={!selected} onClick={() => { playSfx("tap"); allowNone(); }} />}
+      {colours.map((c) => (
+        <button key={c.id} type="button" className="swatch" aria-label={c.id.replaceAll("-", " ")} aria-pressed={selected === c.id} onClick={() => { playSfx("tap"); onPick(c); }}>
+          <i style={{ background: c.hex }} />
+        </button>
+      ))}
+    </div>
+  );
 }
-const SECTION_ART = Object.fromEntries((["all", ...HAIR_ZONES] as Section[]).map((s) => [s, sectionArt(s)])) as Record<Section, string>;
-const TOOL_ART = {
-  face: characterMarkup(freshLook("mika"), "tool-face"),
-  style: group("translate(2 8) scale(.92)", icon("hairbrush")),
-  colour: group("translate(8 4) scale(.84)", icon("hairdryer")),
-  eyes: `<g stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${path("M8 56Q50 6 92 56Q50 28 8 56Z", "#C3B6EE")}${path("M12 58Q50 22 88 58Q50 94 12 58Z", "#fff")}<circle cx="50" cy="58" r="17" fill="#5FC9C3"/><circle cx="50" cy="58" r="7" fill="${INK}"/><circle cx="44" cy="51" r="5" fill="#fff" stroke="none"/>${line("M12 56L2 44M24 42L18 28M76 42L82 28M88 56L98 44", INK, 5)}</g>`,
-  cheeks: group("translate(4 4) scale(.92)", icon("makeupbrush")),
-  lips: `<g stroke="${INK}" stroke-width="5" stroke-linejoin="round">${path("M6 48Q30 20 42 26Q50 32 58 26Q70 20 94 48Q76 82 50 82T6 48Z", "#F07FA8")}${line("M8 48Q50 62 92 48", INK, 4)}${path("M36 68Q50 76 64 66", "none", 'stroke="#fff"')}</g>`,
-  lookbook: `${icon("book")}`,
-  done: `<g stroke="${INK}" stroke-width="4">${rect(6, 80, 88, 14, 6, "#9C86D9")}</g>` + group("translate(10 -2) scale(.8)", icon("star", { mood: "joy" })),
-};
 
-const Label = ({ children }: { children: ReactNode }) => <h2 className="drawer-label">{children}</h2>;
+function Portrait({ face }: { face: CharacterFace }) {
+  return face.portrait ? <img src={designUrl(face.portrait)} alt="" draggable={false} /> : <Art markup={characterMarkup(freshLook(face.id), `chip-${face.id}`)} viewBox="50 -20 380 380" />;
+}
 
 export default function HairMakeup({ goHome }: GameProps) {
+  const size = useStageSize();
   const [start] = useState<Draft>(() => readLocal<Draft>(DRAFT_KEY, { look: null }));
-  const [chosen, setChosen] = useState(start.look !== null);
   const history = useUndoable<Look>(() => start.look ?? freshLook(FACES[0].id));
   const [editing, setEditing] = useState(start.editing);
-  const [drawer, setDrawer] = useState<DrawerId>("hair-style");
+  const [drawer, setDrawer] = useState<DrawerId>("hair-colour");
   const [section, setSection] = useState<Section>("all");
   const [view, setView] = useState<"salon" | "showcase" | "lookbook">("salon");
   const look = history.value;
 
   useEffect(() => {
-    if (chosen) writeLocal(DRAFT_KEY, { look, editing });
-  }, [look, editing, chosen]);
+    writeLocal(DRAFT_KEY, { look, editing });
+  }, [look, editing]);
 
   const drawing = useMemo(() => characterMarkup(look, "main"), [look]);
-  const toggle = (id: DrawerId) => setDrawer((open) => (open === id ? null : id));
   const eyes = (patch: Partial<EyeMakeup>) => history.change((l) => ({ ...l, makeup: { ...l.makeup, eyes: { ...l.makeup.eyes, ...patch } } }));
   const cheeks = (patch: Partial<CheekMakeup>) => history.change((l) => ({ ...l, makeup: { ...l.makeup, cheeks: { ...l.makeup.cheeks, ...patch } } }));
   const lips = (patch: Partial<LipMakeup>) => history.change((l) => ({ ...l, makeup: { ...l.makeup, lips: { ...l.makeup.lips, ...patch } } }));
@@ -73,26 +78,17 @@ export default function HairMakeup({ goHome }: GameProps) {
     history.change((l) => {
       const from = faceById(l.characterFaceId);
       const to = faceById(faceId);
-      const natural = HAIR_ZONES.every((z) => l.hairZones[z] === from.hairColour);
-      return { ...l, characterFaceId: to.id, hairstyleId: natural && l.hairstyleId === from.hairstyleId ? to.hairstyleId : l.hairstyleId, hairZones: natural ? oneColour(to.hairColour) : l.hairZones };
+      const natural = HAIR_ZONES.every((z) => l.hairZones[z] === from.hair[z]);
+      return { ...l, characterFaceId: to.id, hairstyleId: natural && l.hairstyleId === from.hairstyleId ? to.hairstyleId : l.hairstyleId, hairZones: natural ? to.hair : l.hairZones };
     });
 
   const erase = () => {
     const face = faceById(look.characterFaceId);
     if (drawer === "hair-style") history.change((l) => ({ ...l, hairstyleId: face.hairstyleId }));
-    else if (drawer === "hair-colour") colourHair(face.hairColour);
+    else if (drawer === "hair-colour") history.change((l) => ({ ...l, hairZones: section === "all" ? face.hair : { ...l.hairZones, [section]: face.hair[section] } }));
     else if (drawer === "eyes") eyes({ ...NO_EYES, eyeshadowColour: undefined });
     else if (drawer === "cheeks") cheeks({ ...NO_CHEEKS, blushColour: undefined });
-    else if (drawer === "lips") lips({ ...NO_LIPS, colour: undefined });
-    else history.change((l) => freshLook(l.characterFaceId));
-  };
-
-  const pickFirstFace = (faceId: string) => {
-    playSfx("sparkle");
-    history.reset(freshLook(faceId));
-    setEditing(undefined);
-    setDrawer("hair-style");
-    setChosen(true);
+    else lips({ ...NO_LIPS, colour: undefined });
   };
 
   if (view === "lookbook")
@@ -102,168 +98,141 @@ export default function HairMakeup({ goHome }: GameProps) {
         title="Lookbook"
         itemName="Look"
         newArt={icon("makeupbrush")}
+        draw={(saved) => <Art markup={characterMarkup(saved, `l${saved.id}`)} viewBox={CHARACTER_VIEWBOX} />}
         goHome={goHome}
         onBack={() => setView("salon")}
         onNew={() => {
           removeLocal(DRAFT_KEY);
-          setChosen(false);
+          history.reset(freshLook(look.characterFaceId));
+          setEditing(undefined);
           setView("salon");
         }}
         onEdit={({ id, createdAt, thumbnailDataUrl: _unused, ...saved }) => {
           history.reset(saved);
           setEditing({ id, createdAt });
-          setChosen(true);
           setView("salon");
         }}
       />
     );
 
-  if (!chosen)
-    return (
-      <main className="screen">
-        <Sparkles seed={5} />
-        <header className="topbar">
-          <HomeButton onClick={goHome} />
-          <h1 className="banner">Hair & Makeup</h1>
-          <span className="grow" />
-          <ChunkyButton label="Lookbook" onClick={() => setView("lookbook")}>
-            <Art markup={TOOL_ART.lookbook} className="ui-icon" />
-          </ChunkyButton>
-        </header>
-        <div className="face-choice">
-          {FACES.map((f) => (
-            <button key={f.id} type="button" aria-label={f.label} onClick={() => pickFirstFace(f.id)}>
-              <Art markup={characterMarkup(freshLook(f.id), `pick-${f.id}`)} viewBox="60 20 480 560" />
-            </button>
-          ))}
-        </div>
-      </main>
-    );
-
   const { eyes: eyeLook, cheeks: cheekLook, lips: lipLook } = look.makeup;
   const preview = (patch: Partial<Look["makeup"]>, uid: string) => characterMarkup({ ...look, makeup: { ...look.makeup, ...patch } }, uid);
+  // On wider iPads the girl moves towards the middle and the scroll grows.
+  const spare = Math.max(0, size.width - 1152);
+  const shift = spare * 0.42;
+  const panel = 414 + spare * 0.5;
+  const lower = { right: 32 + spare * 0.2 };
   return (
-    <main className="screen salon">
-      <Sparkles seed={5} />
-      <header className="topbar">
-        <HomeButton onClick={goHome} />
-        <h1 className="sr-only">Hair & Makeup</h1>
-        <div className="face-row">
-          {FACES.map((f) => (
-            <button key={f.id} type="button" className="face-chip" aria-label={`Face ${f.label}`} aria-pressed={f.id === look.characterFaceId} onClick={() => { playSfx("tap"); changeFace(f.id); }}>
-              <Art markup={characterMarkup(freshLook(f.id), `chip-${f.id}`)} viewBox="150 130 300 330" />
-            </button>
-          ))}
-        </div>
-        <span className="grow" />
-        <ChunkyButton label="Undo" icon="undo" disabled={!history.canUndo} onClick={history.undo} />
-        <ChunkyButton label="Erase" icon="erase" sfx="swish" onClick={erase} />
-      </header>
-      <div className="salon-body">
-        <div className="tool-column">
-          <ToolTile label="Face" art={group("scale(.2) translate(-50 -70)", TOOL_ART.face)} open={drawer === "face"} onClick={() => toggle("face")} />
-          <ToolTile label="Hair Style" art={TOOL_ART.style} open={drawer === "hair-style"} onClick={() => toggle("hair-style")} />
-          <ToolTile label="Hair Colour" art={TOOL_ART.colour} open={drawer === "hair-colour"} onClick={() => toggle("hair-colour")} />
-          <ToolTile label="Eyes" art={TOOL_ART.eyes} open={drawer === "eyes"} onClick={() => toggle("eyes")} />
-          <ToolTile label="Cheeks" art={TOOL_ART.cheeks} open={drawer === "cheeks"} onClick={() => toggle("cheeks")} />
-          <ToolTile label="Lips" art={TOOL_ART.lips} open={drawer === "lips"} onClick={() => toggle("lips")} />
-        </div>
-        {drawer === "face" && (
-          <ScrollDrawer label="Face">
-            <div className="options two">
-              {FACES.map((f) => (
-                <OptionButton key={f.id} label={f.label} selected={f.id === look.characterFaceId} viewBox={HEAD} art={characterMarkup({ ...look, characterFaceId: f.id }, `face-${f.id}`)} onClick={() => changeFace(f.id)} />
-              ))}
-            </div>
-          </ScrollDrawer>
-        )}
-        {drawer === "hair-style" && (
-          <ScrollDrawer label="Hair Style">
-            <div className="options two">
-              {HAIRSTYLES.map((h) => (
-                <OptionButton key={h.id} label={h.label} selected={h.id === look.hairstyleId} viewBox={CHARACTER_VIEWBOX} art={characterMarkup({ ...look, hairstyleId: h.id }, `style-${h.id}`)} onClick={() => history.change((l) => ({ ...l, hairstyleId: hairstyleById(h.id).id }))} />
-              ))}
-            </div>
-          </ScrollDrawer>
-        )}
-        {drawer === "hair-colour" && (
-          <ScrollDrawer
-            label="Hair Colour"
-            header={
+    <Stage size={size} className="hair" backdrop="plate-hair">
+      <h1 className="sr-only">Hair & Makeup</h1>
+      <div className="girl" style={{ left: 278 + shift }}>
+        <svg viewBox={CHARACTER_VIEWBOX} role="img" aria-label="Your character" data-testid="character" dangerouslySetInnerHTML={{ __html: drawing }} />
+      </div>
+      <PictureButton label="Home" art="home-hair" x={14} y={14} w={119} h={117} onClick={goHome} />
+      <div className="face-row" style={{ left: 212 + shift * 0.6, width: 512 + spare * 0.3 }}>
+        {FACES.map((f) => (
+          <button key={f.id} type="button" className="face-chip" aria-label={`Face ${f.label}`} aria-pressed={f.id === look.characterFaceId} onClick={() => { playSfx("tap"); changeFace(f.id); }}>
+            <span><Portrait face={f} /></span>
+            {f.id === look.characterFaceId && <><img className="heart one" src={designUrl("star-heart")} alt="" /><img className="heart two" src={designUrl("star-heart")} alt="" /></>}
+          </button>
+        ))}
+      </div>
+      {TOOLS.map(([id, label, art, y]) => (
+        <button key={id} type="button" className="pill" aria-label={label} aria-expanded={drawer === id} style={{ top: y }} onClick={() => { playSfx("tap"); setDrawer(id); }}>
+          <img src={designUrl(pillArt(art, drawer === id))} alt="" draggable={false} />
+        </button>
+      ))}
+      <PictureButton label="Erase" art="h-erase" x={23} y={642} w={271} h={80} sfx="swish" onClick={erase} />
+      {history.canUndo && <button type="button" className="round-tool lilac" aria-label="Undo" style={{ left: 26, top: 748 }} onClick={() => { playSfx("tap"); history.undo(); }}><UiIcon name="undo" /></button>}
+      <PictureButton label="Done" art="h-done" x={305 + shift} y={707} w={452} h={133} sfx="sparkle" onClick={() => setView("showcase")} />
+
+      <section className="scroll-panel drawer" aria-label={`${TOOLS.find(([id]) => id === drawer)?.[1]} drawer`} style={{ width: panel }}>
+        <div className="paper" />
+        <div className="roller"><img src={designUrl("roll-head")} alt="" /><span style={{ backgroundImage: `url(${designUrl("roll-head")})` }} /><img src={designUrl("roll-head")} alt="" /></div>
+        <div className="scroll-inner">
+          {drawer === "hair-colour" && (
+            <>
               <div className="sections" role="group" aria-label="Section Picker">
-                {(["all", ...HAIR_ZONES] as Section[]).map((s) => (
-                  <button key={s} type="button" aria-label={SECTION_LABELS[s]} aria-pressed={section === s} onClick={() => { playSfx("tap"); setSection(s); }}>
-                    <Art markup={SECTION_ART[s]} viewBox="90 90 420 410" />
-                    <span>{SECTION_LABELS[s]}</span>
-                  </button>
+                {SECTIONS.map(([id, label, art]) => (
+                  <button key={id} type="button" aria-label={label} aria-pressed={section === id} onClick={() => { playSfx("tap"); setSection(id); }}><img src={designUrl(art)} alt="" draggable={false} /></button>
                 ))}
               </div>
-            }
-          >
-            <SwatchGrid colours={HAIR_COLOURS} selected={section === "all" ? undefined : look.hairZones[section]} onPick={(c) => colourHair(c.id)} />
-          </ScrollDrawer>
-        )}
-        {drawer === "eyes" && (
-          <ScrollDrawer label="Eyes">
-            <Label>Eyeliner</Label>
-            <div className="options">
-              {LINER_STYLES.map((linerStyle) => (
-                <OptionButton key={linerStyle} label={`Liner ${linerStyle.replace("-", " ")}`} selected={eyeLook.linerStyle === linerStyle} viewBox={CLOSE.eyes} art={preview({ eyes: { ...eyeLook, linerStyle } }, `lin-${linerStyle}`)} onClick={() => eyes({ linerStyle })} />
-              ))}
+              <div className="scroll-area">
+                <SlideScroll key="hair-colour"><Dots colours={HAIR_COLOURS} selected={section === "all" ? undefined : look.hairZones[section]} onPick={(c) => colourHair(c.id)} /></SlideScroll>
+              </div>
+            </>
+          )}
+          {drawer === "hair-style" && (
+            <div className="scroll-area">
+              <SlideScroll key="hair-style">
+                <div className="choice-grid tall two">
+                  {HAIRSTYLES.map((h) => (
+                    <Choice key={h.id} label={h.label} selected={h.id === look.hairstyleId} viewBox={CHARACTER_VIEWBOX} art={characterMarkup({ ...look, hairstyleId: h.id }, `style-${h.id}`)} onClick={() => history.change((l) => ({ ...l, hairstyleId: hairstyleById(h.id).id }))} />
+                  ))}
+                </div>
+              </SlideScroll>
             </div>
-            <Label>Sparkle</Label>
-            <div className="options">
-              <OptionButton label="Eye shimmer" selected={eyeLook.shimmer} art={icon("sparkle", { colour: "#C3B6EE" })} onClick={() => eyes({ shimmer: !eyeLook.shimmer })} />
-              <OptionButton label="Eye sparkles" selected={eyeLook.sparkleAccents} art={icon("sparkle")} onClick={() => eyes({ sparkleAccents: !eyeLook.sparkleAccents })} />
+          )}
+          {drawer === "eyes" && (
+            <div className="scroll-area">
+              <SlideScroll key="eyes">
+                <Label>Eyeshadow</Label>
+                <Dots colours={EYESHADOWS} selected={eyeLook.eyeshadowColour} allowNone={() => eyes({ eyeshadowColour: undefined })} onPick={(c) => eyes({ eyeshadowColour: c.id })} />
+                <Label>Eyeliner</Label>
+                <div className="choice-grid tall square">
+                  {LINER_STYLES.map((linerStyle) => (
+                    <Choice key={linerStyle} label={`Liner ${linerStyle.replace("-", " ")}`} selected={eyeLook.linerStyle === linerStyle} viewBox={CLOSE.eyes} art={preview({ eyes: { ...eyeLook, linerStyle } }, `lin-${linerStyle}`)} onClick={() => eyes({ linerStyle })} />
+                  ))}
+                </div>
+                <Label>Sparkle</Label>
+                <div className="choice-grid tall square">
+                  <Choice label="Eye shimmer" selected={eyeLook.shimmer} art={icon("sparkle", { colour: "#C3B6EE" })} onClick={() => eyes({ shimmer: !eyeLook.shimmer })} />
+                  <Choice label="Eye sparkles" selected={eyeLook.sparkleAccents} art={icon("sparkle")} onClick={() => eyes({ sparkleAccents: !eyeLook.sparkleAccents })} />
+                </div>
+              </SlideScroll>
             </div>
-            <Label>Eyeshadow</Label>
-            <SwatchGrid colours={EYESHADOWS} selected={eyeLook.eyeshadowColour} allowNone={() => eyes({ eyeshadowColour: undefined })} onPick={(c) => eyes({ eyeshadowColour: c.id })} />
-          </ScrollDrawer>
-        )}
-        {drawer === "cheeks" && (
-          <ScrollDrawer label="Cheeks">
-            <Label>Blush</Label>
-            <SwatchGrid colours={BLUSHES} selected={cheekLook.blushColour} allowNone={() => cheeks({ blushColour: undefined })} onPick={(c) => cheeks({ blushColour: c.id })} />
-            <Label>Shimmer</Label>
-            <div className="options">
-              <OptionButton label="Cheek shimmer" selected={cheekLook.shimmer} art={icon("sparkle")} onClick={() => cheeks({ shimmer: !cheekLook.shimmer })} />
+          )}
+          {drawer === "cheeks" && (
+            <div className="scroll-area">
+              <SlideScroll key="cheeks">
+                <Label>Blush</Label>
+                <Dots colours={BLUSHES} selected={cheekLook.blushColour} allowNone={() => cheeks({ blushColour: undefined })} onPick={(c) => cheeks({ blushColour: c.id })} />
+                <Label>Stickers and shimmer</Label>
+                <div className="choice-grid tall square">
+                  <Choice label="No cheek sticker" selected={cheekLook.cheekStickers.length === 0} viewBox={CLOSE.cheeks} art={preview({ cheeks: { ...cheekLook, cheekStickers: [] } }, "ch-none")} onClick={() => cheeks({ cheekStickers: [] })} />
+                  <Choice label="Cheek shimmer" selected={cheekLook.shimmer} art={icon("sparkle")} onClick={() => cheeks({ shimmer: !cheekLook.shimmer })} />
+                  {CHEEK_STICKERS.map((s) => (
+                    <Choice key={s} label={`Cheek ${s}`} selected={cheekLook.cheekStickers[0]?.stickerId === s} art={icon(s)} onClick={() => cheeks({ cheekStickers: [0, 1].map(() => ({ stickerId: s, x: 0, y: 6, scale: 1, rotation: 0 })) })} />
+                  ))}
+                </div>
+              </SlideScroll>
             </div>
-            <Label>Cheek stickers</Label>
-            <div className="options">
-              <OptionButton label="No cheek sticker" selected={cheekLook.cheekStickers.length === 0} art={UI_ICONS.close} onClick={() => cheeks({ cheekStickers: [] })} />
-              {CHEEK_STICKERS.map((s) => (
-                <OptionButton key={s} label={`Cheek ${s}`} selected={cheekLook.cheekStickers[0]?.stickerId === s} art={icon(s)} onClick={() => cheeks({ cheekStickers: [230, 370].map((x) => ({ stickerId: s, x, y: 380, scale: 1, rotation: 0 })) })} />
-              ))}
+          )}
+          {drawer === "lips" && (
+            <div className="scroll-area">
+              <SlideScroll key="lips">
+                <Label>Colour</Label>
+                <Dots colours={LIP_COLOURS} selected={lipLook.colour} onPick={(c) => lips({ colour: c.id, finish: lipLook.finish === "none" ? "gloss" : lipLook.finish })} />
+                <Label>Finish</Label>
+                <div className="choice-grid tall square">
+                  {(["none", "gloss", "lipstick"] as const).map((finish) => {
+                    const next: LipMakeup = { ...lipLook, finish, colour: finish === "none" ? undefined : (lipLook.colour ?? "candy-pink") };
+                    return <Choice key={finish} label={`Lips ${finish}`} selected={lipLook.finish === finish} viewBox={CLOSE.lips} art={preview({ lips: next }, `lip-${finish}`)} onClick={() => lips(next)} />;
+                  })}
+                  <Choice label="Lip sparkle" selected={lipLook.sparkle} art={icon("sparkle")} onClick={() => lips({ sparkle: !lipLook.sparkle, ...(lipLook.finish === "none" && { finish: "gloss", colour: "candy-pink" }) })} />
+                </div>
+              </SlideScroll>
             </div>
-          </ScrollDrawer>
-        )}
-        {drawer === "lips" && (
-          <ScrollDrawer label="Lips">
-            <Label>Finish</Label>
-            <div className="options">
-              {(["none", "gloss", "lipstick"] as const).map((finish) => {
-                const next: LipMakeup = { ...lipLook, finish, colour: finish === "none" ? undefined : (lipLook.colour ?? "candy-pink") };
-                return <OptionButton key={finish} label={`Lips ${finish}`} selected={lipLook.finish === finish} viewBox={CLOSE.lips} art={preview({ lips: next }, `lip-${finish}`)} onClick={() => lips(next)} />;
-              })}
-              <OptionButton label="Lip sparkle" selected={lipLook.sparkle} art={icon("sparkle")} onClick={() => lips({ sparkle: !lipLook.sparkle, ...(lipLook.finish === "none" && { finish: "gloss", colour: "candy-pink" }) })} />
-            </div>
-            <Label>Colour</Label>
-            <SwatchGrid colours={LIP_COLOURS} selected={lipLook.colour} onPick={(c) => lips({ colour: c.id, finish: lipLook.finish === "none" ? "gloss" : lipLook.finish })} />
-          </ScrollDrawer>
-        )}
-        <div className="salon-stage">
-          <svg viewBox={CHARACTER_VIEWBOX} role="img" aria-label="Your character" data-testid="character" dangerouslySetInnerHTML={{ __html: drawing }} />
+          )}
         </div>
-        <div className="tool-column right">
-          <ToolTile label="Lookbook" art={TOOL_ART.lookbook} open={false} onClick={() => setView("lookbook")} />
-          <ToolTile label="Showcase" art={TOOL_ART.done} open={false} onClick={() => setView("showcase")} />
-        </div>
-      </div>
+      </section>
+      <PictureButton label="Showcase" art="h-showcase" right={lower.right - 5} y={582} w={354} h={116} sfx="sparkle" onClick={() => setView("showcase")} />
+      <PictureButton label="Lookbook" art="h-lookbook" right={lower.right - 3} y={704} w={347} h={106} onClick={() => setView("lookbook")} />
       {view === "showcase" && (
         <StageShow
           label="Style Showcase"
           kind="showcase"
-          image={lookImage(look)}
+          picture={<Art markup={characterMarkup(look, "show")} viewBox={CHARACTER_VIEWBOX} />}
           durationMs={5000}
           onDone={() => {
             void saveLook(look, editing).then((saved) => {
@@ -273,6 +242,6 @@ export default function HairMakeup({ goHome }: GameProps) {
           }}
         />
       )}
-    </main>
+    </Stage>
   );
 }

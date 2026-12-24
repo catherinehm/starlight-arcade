@@ -54,12 +54,28 @@ function slotsFor(layout, rng) {
   for (let y = floor + 44, r = 0; y < SCENE_HEIGHT - 20; y += 43, r++) for (let x = 40 + (r % 2) * 27; x < SCENE_WIDTH - 30; x += 54) add(x + jitter(11), y + jitter(9));
   return slots;
 }
+/** Tables, desks and floor of the painted nail salon, in the painting's own 1152-wide space. */
+function salonSlots(rng) {
+  const slots = [];
+  const patch = (x0, x1, y0, y1, dx, dy) => {
+    for (let y = y0, r = 0; y <= y1; y += dy, r++) for (let x = x0 + (r % 2) * dx * 0.5; x <= x1; x += dx) slots.push({ x: Math.round((x + (rng() * 2 - 1) * 5) * 0.9375), y: Math.round((y + (rng() * 2 - 1) * 4) * 0.9375) });
+  };
+  patch(30, 340, 462, 500, 44, 38); // left table
+  patch(812, 1120, 446, 486, 44, 40); // round table
+  patch(250, 400, 362, 362, 46, 40); // back desk
+  patch(560, 1050, 338, 338, 43, 40);
+  patch(392, 770, 496, 630, 43, 33); // carpet
+  patch(40, 372, 588, 630, 42, 40);
+  patch(806, 1000, 566, 632, 45, 33);
+  return slots;
+}
 const parse = (list) => list.split(",").map((t) => t.trim().split(" ")).map(([itemId, count = "1"]) => ({ itemId, icon: itemId.split("-")[0], count: Number(count) })).filter((t) => t.count > 0 && known(t.itemId));
 
 for (const file of readdirSync(OUT)) rmSync(`${OUT}/${file}`);
 SCENES.trim().split("\n").forEach((row, i) => {
   const [id, theme, targets, bonus, clutter] = row.split("|");
-  const scene = { id, theme, background: id, anchorSlots: slotsFor(BACKGROUNDS[id].layout, seeded(100 + i)), clutterItemIds: clutter.split(" ").filter(known), stage1Targets: parse(targets), bonusPool: parse(bonus) };
+  const painted = id === "nail-salon";
+  const scene = { id, theme, background: id, ...(painted && { itemScale: 0.72 }), anchorSlots: painted ? salonSlots(seeded(100)) : slotsFor(BACKGROUNDS[id].layout, seeded(100 + i)), clutterItemIds: clutter.split(" ").filter(known), stage1Targets: parse(targets), bonusPool: parse(bonus) };
   writeFileSync(`${OUT}/${String(i + 1).padStart(2, "0")}-${id}.json`, `${JSON.stringify(scene)}\n`);
   console.log(id, scene.anchorSlots.length, "slots,", scene.clutterItemIds.length, "clutter kinds,", scene.bonusPool.length, "bonus");
 });

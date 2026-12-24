@@ -1,0 +1,186 @@
+.stage-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6ed3d3, #a6ebe4) center / cover;
+  color: #1d5c74;
+}
+/* The picture's own edge colours, stretched sideways to fill a wider iPad. */
+.stage-side {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background-size: 14000% 100%;
+}
+.stage-side.left { left: 0; background-position: 0 0; }
+.stage-side.right { right: 0; background-position: 100% 0; }
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center;
+}
+.stage > * {
+  position: absolute;
+}
+.stage-plate {
+  left: 0;
+  top: 0;
+  width: 1152px;
+  height: 864px;
+  -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, #000 90%, transparent);
+  pointer-events: none;
+}
+.centred .stage-plate {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.picture-button {
+  position: absolute;
+  filter: drop-shadow(0 4px 4px rgb(20 90 100 / 0.28));
+  transition: transform 0.12s, filter 0.12s;
+}
+.picture-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.picture-button:active:not(:disabled) {
+  transform: scale(1.05);
+  filter: drop-shadow(0 2px 2px rgb(20 90 100 / 0.3)) brightness(1.05);
+}
+.picture-button[aria-expanded="true"] {
+  filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 3px #fff);
+}
+.round-tool {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  border: 5px solid #fffaf0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 28%, #8de6df, #45bdb8 75%);
+  box-shadow: 0 5px 8px rgb(20 90 100 / 0.3);
+}
+.round-tool.lilac { background: radial-gradient(circle at 38% 28%, #d3bcf3, #a07fd6 78%); }
+.round-tool .ui-icon { width: 46px; height: 46px; }
+
+/* ---------- The drawer on the right ---------- */
+.side-panel {
+  top: 14px;
+  right: 13px;
+  height: 754px;
+}
+.side-panel::before,
+.side-panel-tab {
+  box-sizing: border-box;
+  position: absolute;
+  background: #62cbc8;
+  border: 5px solid #fbf6e4;
+  box-shadow: 0 5px 9px rgb(20 90 100 / 0.22);
+  content: "";
+}
+.side-panel::before {
+  inset: 48px 0 0;
+  border-radius: 34px;
+}
+.side-panel-tab {
+  left: 22px;
+  right: 34px;
+  top: 0;
+  height: 60px;
+  border-bottom: 0;
+  border-radius: 40px 40px 0 0;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #fffdf4;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-shadow: 0 3px 3px rgb(20 90 100 / 0.35);
+  padding-top: 24px;
+}
+.side-panel-tab span { white-space: nowrap; }
+.side-panel-tab span::before { content: "⁚ "; opacity: 0; }
+.side-panel-tab img { height: 68px; margin: -14px 0; }
+.side-panel-inner {
+  position: absolute;
+  inset: 84px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  border: 3px solid rgb(255 255 255 / 0.55);
+  background: linear-gradient(160deg, #cfeeea, #dff6f1);
+  overflow: hidden;
+}
+.side-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 64px 4px 14px;
+}
+.side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  padding: 12px 58px 20px 8px;
+}
+.side-scroll::-webkit-scrollbar { display: none; }
+.scroll-track {
+  position: absolute;
+  right: 12px;
+  top: 18px;
+  bottom: 18px;
+  width: 36px;
+  border-radius: 18px;
+  border: 2px solid rgb(120 200 200 / 0.5);
+  background: rgb(190 232 230 / 0.75);
+  pointer-events: none;
+}
+.scroll-track img {
+  position: absolute;
+  left: -6px;
+  width: 44px;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 10px;
+}
+.choice-grid.tall { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice-grid.tall.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice-grid h2 {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  font-size: 24px;
+  color: #2a7f8a;
+}
+.choice {
+  aspect-ratio: 1;
+  padding: 7px;
+  border: 4px solid #fffdf6;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #fffaf0, #f3ecfb);
+  box-shadow: 0 4px 6px rgb(20 90 100 / 0.18);
+}
+.choice svg { width: 100%; height: 100%; }
+.tall .choice { aspect-ratio: 0.8; }
+.choice[aria-pressed="true"] {
+  border-color: #a07fd6;
+  background: linear-gradient(160deg, #f3e8ff, #dcc8f7);
+}
+
+/* Buttons floating over something that is touched itself, such as a scene or a room. */
+.see-through .stage { pointer-events: none; }
+.see-through .stage > * { pointer-events: auto; }

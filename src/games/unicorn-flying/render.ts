@@ -1,7 +1,7 @@
 import type { Flight } from "./engine";
 import { type UnicornLevelConfig, WORLD_HEIGHT } from "./levels";
-import { centreY, PILLAR_WIDTH } from "./obstacles";
-import type { Sprites } from "./sprites";
+import { centreY } from "./obstacles";
+import { BANK_WIDTH, type Sprites } from "./sprites";
 
 /** Where the unicorn sits across the screen, in world units. */
 export const UNICORN_AT = 245;
@@ -18,28 +18,35 @@ export function render(c: CanvasRenderingContext2D, art: Sprites, level: Unicorn
   c.fillStyle = sky;
   c.fillRect(0, 0, width, H);
 
-  // Far things drift slowly.
-  for (let i = 0; i < 9; i++) {
-    const spread = width + 400;
-    const x = ((((i * 293 - left * 0.18) % spread) + spread) % spread) - 200;
-    const y = 50 + ((i * 137) % 330);
-    const s = theme.night ? 0.12 + ((i * 7) % 5) * 0.05 : 0.5 + ((i * 7) % 5) * 0.13;
-    c.globalAlpha = theme.night ? 0.6 + 0.4 * Math.sin(f.time * 2 + i) : 0.85;
-    draw(art.far, x, y, 150 * s, 104 * s);
+  // Stars and far clouds drift slowly, with cloud banks below.
+  const drift = (i: number, step: number, speed: number, spread: number) => ((((i * step - left * speed) % spread) + spread) % spread) - 200;
+  for (let i = 0; i < 16; i++) {
+    c.globalAlpha = (theme.night ? 0.9 : 0.75) * (0.55 + 0.45 * Math.sin(f.time * 2 + i * 1.7));
+    const s = 8 + ((i * 7) % 5) * 4;
+    draw(art.twinkle, drift(i, 197, 0.1, width + 400), 40 + ((i * 131) % 430), s, s);
+  }
+  c.globalAlpha = theme.night ? 0.35 : 0.8;
+  for (let i = 0; i < 6; i++) {
+    const s = 0.55 + ((i * 7) % 5) * 0.16;
+    draw(art.far, drift(i, 343, 0.18, width + 400), 90 + ((i * 137) % 260), 160 * s, 84 * s);
+  }
+  // Faraway islands, small and misty so they are never mistaken for something to steer around.
+  const scenery = [art.arch, art.crystalTall, art.island, art.crystal, art.island];
+  const shape = [[170, 196], [102, 183], [200, 178], [112, 183], [200, 178]];
+  c.globalAlpha = theme.night ? 0.3 : 0.42;
+  for (let i = 0; i < 10; i++) {
+    const n = i % 5;
+    const s = 0.42 + ((i * 3) % 4) * 0.08;
+    draw(scenery[n], drift(i, 211, 0.26, width + 700), 250 + ((i * 89) % 200), shape[n][0] * s, shape[n][1] * s);
   }
   c.globalAlpha = 1;
-  [[0.35, 90, 46, 260], [0.6, 48, 34, 190]].forEach(([speed, base, wave, period], i) => {
-    c.fillStyle = theme.hills[i];
-    c.beginPath();
-    c.moveTo(0, H);
-    for (let x = 0; x <= width + 20; x += 20) c.lineTo(x, H - base - wave * Math.sin((x + left * speed) / period) - wave * 0.4 * Math.sin((x + left * speed) / (period * 0.37)));
-    c.lineTo(width + 20, H);
-    c.fill();
+  [[0.35, 190], [0.6, 128]].forEach(([speed, rise], i) => {
+    for (let x = -((left * speed) % BANK_WIDTH) - BANK_WIDTH; x < width; x += BANK_WIDTH) c.drawImage(art.banks[i], x, H - rise, BANK_WIDTH + 1, 300);
   });
 
   const visible = (x: number, margin: number) => x - left > -margin && x - left < width + margin;
   const rings = level.obstacles.filter((o) => o.kind === "sparkle-ring" && visible(o.x, 100));
-  const ringW = 72 * (level.gapSize / 184), ringH = level.gapSize * (212 / 184);
+  const [ringW, ringH] = art.ringSize;
   for (const o of rings) draw(art.ringBack, o.x - left, centreY(o, f.time), ringW, ringH);
 
   for (const o of level.obstacles) {
@@ -47,20 +54,16 @@ export function render(c: CanvasRenderingContext2D, art: Sprites, level: Unicorn
     const x = o.x - left;
     const y = centreY(o, f.time);
     if (o.kind === "crystal-pillar" || o.kind === "crystal-arch") {
-      const [w, h, g] = [PILLAR_WIDTH, 700, level.gapSize / 2];
-      c.drawImage(art.pillar, x - w / 2, y + g, w, h);
-      c.save();
-      c.translate(x, y - g);
-      c.scale(1, -1);
-      c.drawImage(art.pillar, -w / 2, 0, w, h);
-      c.restore();
-      if (o.kind === "crystal-arch") {
-        draw(art.archTop, x, y - g - 6, 128, 37);
-        draw(art.archTop, x, y + g + 6, 128, 37);
-      }
-    } else if (o.kind === "cloud") draw(art.cloud, x, y, 200, 123);
-    else if (o.kind === "floating-island") draw(art.island, x, y + 14, 190, 182);
-    else if (o.kind === "balloon") draw(art.balloon, x, y, 120, 122);
+      const g = level.gapSize / 2;
+      // Little crystal islands float one above another, leaving the gap to fly through.
+      const arch = o.kind === "crystal-arch";
+      for (let top = y - g - 183, i = 0; top > -183; top -= 158, i++) c.drawImage(i % 2 ? art.crystal : art.crystalTall, x - 53, top, i % 2 ? 112 : 102, 183);
+      for (let top = y + g + (arch ? 176 : 158), i = 0; top < H; top += 158, i++) c.drawImage(i % 2 ? art.crystalTall : art.crystal, x - 54, top, i % 2 ? 102 : 112, 183);
+      if (arch) c.drawImage(art.arch, x - 85, y + g - 4, 170, 196);
+      else c.drawImage(art.crystal, x - 56, y + g - 2, 112, 183);
+    } else if (o.kind === "cloud") draw(art.cloud, x, y + 6, 210, 112);
+    else if (o.kind === "floating-island") draw(art.island, x, y + 10, 200, 178);
+    else if (o.kind === "balloon") draw(art.balloon, x, y - 8, 136, 116);
   }
 
   level.stars.forEach((s, i) => {
@@ -69,7 +72,7 @@ export function render(c: CanvasRenderingContext2D, art: Sprites, level: Unicorn
     draw(art.star, s.x - left, s.y, 46 * beat, 48 * beat);
   });
 
-  if (visible(level.lengthPx + 420, 400)) draw(art.friends, level.lengthPx + 420 - left, 350 + 8 * Math.sin(f.time * 3), 432, 292);
+  if (visible(level.lengthPx + 420, 400)) draw(art.friends, level.lengthPx + 420 - left, 350 + 8 * Math.sin(f.time * 3), 340, 291);
 
   // The unicorn: flapping, tilting, and blinking gently while safe after a bump.
   const flap = [0, 1, 2, 3, 2, 1][Math.floor(f.time * 11) % 6];
@@ -78,7 +81,7 @@ export function render(c: CanvasRenderingContext2D, art: Sprites, level: Unicorn
   c.translate(UNICORN_AT + celebrate * 120, f.y + (celebrate ? (300 - f.y) * Math.min(1, celebrate) - 40 * Math.abs(Math.sin(celebrate * 5)) : 0));
   c.rotate((f.vy / 360) * 0.22 + wobble);
   c.globalAlpha = f.time < f.safeUntil && Math.floor(f.time * 8) % 2 ? 0.6 : 1;
-  c.drawImage(art.unicorn[flap], -80, -88, 150, 163);
+  c.drawImage(art.unicorn[flap], -102, -104, 190, 170);
   c.restore();
 
   for (const o of rings) draw(art.ringFront, o.x - left, centreY(o, f.time), ringW, ringH);
