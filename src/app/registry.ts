@@ -1,6 +1,11 @@
 import { lazy } from "react";
+import { icon } from "../shared/art/icons";
+import { group, INK, line, rect } from "../shared/art/svg";
 import type { GameDef } from "../shared/types";
 import { TILE_ART } from "./tileArt";
+
+/** A hung picture, so My House never looks like the Home button. */
+const FRAMED = `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round">${line("M22 30L50 6L78 30")}${rect(4, 28, 92, 68, 8, "#FFD66B")}${rect(15, 39, 70, 46, 3, "#DDF1FB")}</g>${group("translate(28 40) scale(.44)", icon("unicorn"))}`;
 
 /** The seven mini games, in Home Screen order: four on top, three below. */
 export const GAMES: GameDef[] = [
@@ -13,7 +18,17 @@ export const GAMES: GameDef[] = [
   },
   { id: "nail-salon", title: "Nail Salon", colour: "#C3B6EE", tileArt: TILE_ART["nail-salon"], component: lazy(() => import("../games/nail-salon/NailSalon")) },
   { id: "hair-makeup", title: "Hair & Makeup", colour: "#FBE3B0", tileArt: TILE_ART["hair-makeup"], component: lazy(() => import("../games/hair-makeup/HairMakeup")) },
-  { id: "paint-by-numbers", title: "Paint by Numbers", colour: "#A9E8C5", tileArt: TILE_ART["paint-by-numbers"] },
+  { id: "paint-by-numbers", title: "Paint by Numbers", colour: "#A9E8C5", tileArt: TILE_ART["paint-by-numbers"],
+    component: lazy(() => import("../games/paint-by-numbers/PaintByNumbers")),
+    landing: async () => {
+      const { NUMBERED, thumbArt } = await import("../games/paint-by-numbers/pictures");
+      return {
+        sequential: false,
+        levels: NUMBERED.map((p) => ({ id: p.id, label: p.title, art: thumbArt(p.id), wide: true })),
+        extras: [{ id: "free", label: "Blank Canvas", art: icon("makeupbrush") }, { id: "house", label: "My House", art: FRAMED }],
+      };
+    },
+  },
   { id: "unicorn-flying", title: "Unicorn Flying", colour: "#9FD3F2", tileArt: TILE_ART["unicorn-flying"] },
   { id: "maths", title: "Maths", colour: "#C3B6EE", tileArt: TILE_ART.maths, component: lazy(() => import("../games/maths/MathsGame")) },
   { id: "find-game", title: "Find Game", colour: "#8FE3DC", tileArt: TILE_ART["find-game"] },

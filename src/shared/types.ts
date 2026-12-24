@@ -48,6 +48,8 @@ export interface LevelCard {
   label: string;
   /** SVG markup in a 0 0 100 100 box. */
   art: string;
+  /** Picture fills the card, for landscape scenes. */
+  wide?: boolean;
 }
 
 export interface LandingConfig {

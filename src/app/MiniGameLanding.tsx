@@ -51,7 +51,7 @@ export function MiniGameLanding({ game, onHome, onPlay }: Props) {
           const stars = progress.stars[level.id] ?? 0;
           return (
             <button key={level.id} type="button" disabled={locked} className={`level-card ${done ? "done" : ""}`} aria-label={`${level.label}${done ? ", finished, play again" : locked ? ", locked" : ""}`} onClick={() => onPlay(level.id)}>
-              <Art markup={level.art} viewBox="-3 -3 106 106" className="level-art" />
+              <Art markup={level.art} viewBox={level.wide ? "-14 2 128 96" : "-3 -3 106 106"} className={level.wide ? "level-art wide" : "level-art"} />
               <span className="level-number">{index + 1}</span>
               {done && (
                 <span className="level-stars">
