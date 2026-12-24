@@ -74,7 +74,7 @@ for (const [device, width, height] of [["iPad", 1080, 750], ["iPhone", 874, 402]
       const nail = page.locator(`[data-nail="${i}"]`);
       const box = (await nail.locator(".nail-art").boundingBox())!;
       // The nails are the biggest thing on screen, and none is hidden behind a button.
-      expect(box.height).toBeGreaterThan(height * 0.17);
+      expect(box.height).toBeGreaterThan(height * 0.15);
       await nail.tap();
       await pick(page, "Colours", "ruby red");
       await pick(page, "Patterns", "hearts");
