@@ -12,7 +12,7 @@ export const GAMES: GameDef[] = [
     },
   },
   { id: "nail-salon", title: "Nail Salon", colour: "#C3B6EE", tileArt: TILE_ART["nail-salon"], component: lazy(() => import("../games/nail-salon/NailSalon")) },
-  { id: "hair-makeup", title: "Hair & Makeup", colour: "#FBE3B0", tileArt: TILE_ART["hair-makeup"] },
+  { id: "hair-makeup", title: "Hair & Makeup", colour: "#FBE3B0", tileArt: TILE_ART["hair-makeup"], component: lazy(() => import("../games/hair-makeup/HairMakeup")) },
   { id: "paint-by-numbers", title: "Paint by Numbers", colour: "#A9E8C5", tileArt: TILE_ART["paint-by-numbers"] },
   { id: "unicorn-flying", title: "Unicorn Flying", colour: "#9FD3F2", tileArt: TILE_ART["unicorn-flying"] },
   { id: "maths", title: "Maths", colour: "#C3B6EE", tileArt: TILE_ART.maths },

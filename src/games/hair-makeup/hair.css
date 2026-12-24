@@ -1,0 +1,66 @@
+.face-row {
+  display: flex;
+  gap: 8px;
+  margin-left: 8px;
+}
+.face-chip {
+  width: 68px;
+  height: 72px;
+  overflow: hidden;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  background: rgb(255 248 238 / 0.8);
+}
+.face-chip svg {
+  width: 100%;
+  height: 100%;
+}
+.face-chip[aria-pressed="true"] {
+  outline: 5px solid var(--star);
+  border-color: #6f58b5;
+  background: var(--star);
+}
+.face-choice {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 1fr 1fr / repeat(3, 1fr);
+  gap: 18px;
+  padding: 14px 4% 10px;
+}
+.face-choice button {
+  min-height: 0;
+  overflow: hidden;
+  background: var(--cream);
+  border: 5px solid var(--ink);
+  border-radius: 36px;
+  box-shadow: var(--shadow);
+}
+.face-choice button:nth-child(even) {
+  background: #e6dffa;
+}
+.face-choice svg {
+  width: 100%;
+  height: 100%;
+}
+.sections {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.sections button {
+  min-height: 78px;
+  padding: 2px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #fff;
+  font-size: 13px;
+}
+.sections svg {
+  height: 58px;
+  width: 100%;
+}
+.sections button[aria-pressed="true"] {
+  background: var(--star);
+}
