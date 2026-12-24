@@ -107,10 +107,10 @@ test("a sticker can be dragged, resized and removed", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 5, from.y + from.height / 2 - 70, { steps: 5 });
   await page.mouse.up();
+  await expect.poll(async () => from.y - (await sticker.boundingBox())!.y).toBeGreaterThan(50);
   const moved = (await sticker.boundingBox())!;
-  expect(from.y - moved.y).toBeGreaterThan(50);
   await button(page, "Bigger sticker").tap();
-  expect((await sticker.boundingBox())!.width).toBeGreaterThan(moved.width);
+  await expect.poll(async () => (await sticker.boundingBox())!.width).toBeGreaterThan(moved.width);
   await button(page, "Remove sticker").tap();
   await expect(sticker).toHaveCount(0);
 });
