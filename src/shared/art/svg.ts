@@ -56,7 +56,7 @@ export function face(x: number, y: number, s = 1, mood: Mood = "happy"): string 
     happy: line("M-4 5Q0 10 4 5", INK, 2.6),
     joy: path("M-5 4Q0 14 5 4Z", "#E8708F", `stroke="${INK}" stroke-width="2"`),
     wink: line("M-4 5Q0 10 4 5", INK, 2.6),
-    sleepy: line("M-3 7Q0 4 3 7", INK, 2.6),
+    sleepy: line("M-3 5Q0 8 3 5", INK, 2.6),
     wow: ellipse(0, 8, 3, 4, "#E8708F", `stroke="${INK}" stroke-width="2"`),
     cheeky: path("M-1 7Q3 16 6 6Z", "#F08BA8", NS) + line("M-6 5Q0 9 6 5", INK, 2.6),
   }[mood];

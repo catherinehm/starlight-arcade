@@ -1,0 +1,101 @@
+.level-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 20px 6px 10px;
+  background: var(--cream);
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  font-size: 32px;
+}
+.level-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.level-dots i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: #fff;
+}
+.level-dots i.on {
+  background: var(--star);
+}
+.level-dots i.mega {
+  width: auto;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 12px;
+  font: 700 18px/24px var(--font);
+}
+.hearts {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 24px);
+  gap: 2px;
+  color: #f07fa8;
+}
+.hearts svg {
+  width: 24px;
+}
+.hearts .gone {
+  color: #fff;
+  opacity: 0.6;
+}
+.card-area {
+  flex: 1;
+  min-height: 0;
+  margin-top: 10px;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.card-grid {
+  --gap: 8px;
+  --w: min((100cqw - var(--gap) * (var(--cols) - 1)) / var(--cols), 200px);
+  --h: min((100cqh - var(--gap) * var(--rows)) / var(--rows), 250px);
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(var(--cols), min(var(--w), calc(var(--h) * 1.35)));
+  grid-auto-rows: min(var(--h), calc(var(--w) * 1.2));
+}
+.memory-card {
+  position: relative;
+}
+.card-back,
+.card-front {
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+  overflow: hidden;
+  animation: flip 0.18s ease-out;
+}
+@keyframes flip {
+  from { transform: scaleX(0.05); }
+}
+.card-back {
+  background: repeating-linear-gradient(45deg, var(--lavender) 0 14px, #b5a6e8 14px 28px);
+}
+.card-front {
+  background: var(--cream);
+}
+.card-back svg,
+.card-front svg {
+  position: absolute;
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+}
+.matched .card-front {
+  background: #d8f6e4;
+  border-color: #4fb27c;
+}
+
+.matched {
+  animation: matched 0.45s;
+}
+@keyframes matched {
+  50% { transform: scale(1.12); }
+}

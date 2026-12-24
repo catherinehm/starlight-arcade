@@ -96,3 +96,21 @@
   justify-content: center;
   align-items: center;
 }
+.panel-friend {
+  width: 150px;
+  margin: 0 auto 4px;
+}
+.big-star {
+  width: 84px;
+  height: 84px;
+  animation: pop 0.5s ease-out backwards;
+}
+.big-star:nth-child(2) { animation-delay: 0.2s; }
+.big-star:nth-child(3) { animation-delay: 0.4s; }
+.panel-main {
+  min-width: 130px;
+  min-height: 80px;
+}
+.panel > .panel-main {
+  margin-top: 20px;
+}
