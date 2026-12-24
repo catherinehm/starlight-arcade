@@ -81,7 +81,8 @@ for (const [device, width, height] of [["iPad", 1080, 750], ["iPhone", 874, 402]
       await pick(page, "Shapes", "almond");
       await pick(page, "Stickers", "star");
       await expect(nail.locator("[data-sticker=star]")).toHaveCount(1);
-      // It can be moved straight away.
+      // The hand glides back to full size first; hover waits until it is still.
+      await nail.locator("[data-sticker=star]").hover();
       const sticker = (await nail.locator("[data-sticker=star]").boundingBox())!;
       const [x, y] = [sticker.x + sticker.width / 2, sticker.y + sticker.height / 2];
       await page.mouse.move(x, y);
