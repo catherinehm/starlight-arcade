@@ -22,12 +22,12 @@ test("the landing page offers 25 pictures; plus, minus and drag move the picture
   await page.mouse.down();
   await page.mouse.move(400, 340, { steps: 4 });
   await page.mouse.up();
-  const panned = await viewBox(page);
-  expect(panned[0]).toBeGreaterThan(zoomed[0]);
-  expect(panned[1]).toBeGreaterThan(zoomed[1]);
+  // Dragging redraws on the next frame, so wait for it.
+  await expect.poll(async () => (await viewBox(page))[0]).toBeGreaterThan(zoomed[0]);
+  await expect.poll(async () => (await viewBox(page))[1]).toBeGreaterThan(zoomed[1]);
   await button(page, "Zoom out").tap();
   await button(page, "Zoom out").tap();
-  expect(await viewBox(page)).toEqual([0, 0, 480, 360]);
+  await expect.poll(() => viewBox(page)).toEqual([0, 0, 480, 360]);
 });
 
 test("two fingers pinch to zoom without painting", async ({ page }) => {
@@ -40,9 +40,8 @@ test("two fingers pinch to zoom without painting", async ({ page }) => {
     fire("pointerup", 11, 300, 400);
     fire("pointerup", 12, 600, 400);
   });
-  const [, , width] = await viewBox(page);
-  expect(width).toBeGreaterThan(140);
-  expect(width).toBeLessThan(180);
+  await expect.poll(async () => (await viewBox(page))[2]).toBeLessThan(180);
+  expect((await viewBox(page))[2]).toBeGreaterThan(140);
   await expect(page.locator(".filled")).toHaveCount(0);
 });
 
