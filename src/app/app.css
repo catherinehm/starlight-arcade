@@ -234,3 +234,10 @@
   width: 36px;
   height: 36px;
 }
+.level-art.wide {
+  inset: 0;
+  width: 100%;
+  height: 74%;
+  border-radius: 26px 26px 0 0;
+  border-bottom: 4px solid var(--ink);
+}
