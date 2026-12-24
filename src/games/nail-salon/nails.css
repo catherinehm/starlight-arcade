@@ -34,9 +34,6 @@
 .options.tall .option {
   aspect-ratio: 0.72;
 }
-.options.two {
-  grid-template-columns: repeat(2, 1fr);
-}
 .slot {
   width: 64px;
   height: 64px;
