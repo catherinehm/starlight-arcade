@@ -9,6 +9,6 @@ export const SCENES: FindScene[] = Object.keys(files).sort().map((key) => files[
 
 /** The scene's room with the first things to find, in the "-14 2 128 96" landscape box. */
 export function sceneThumb(scene: FindScene): string {
-  const things = scene.stage1Targets.slice(0, 2).map((t, i) => group(`translate(${2 + i * 48} 48) scale(.46)`, itemArt(t.itemId))).join("");
+  const things = scene.stage1Targets.slice(0, 2).map((t, i) => group(`translate(${-9 + i * 78} 20) scale(.4)`, itemArt(t.itemId))).join("");
   return `<svg x="-14" y="2" width="128" height="96" viewBox="${SCENE_BOX}" preserveAspectRatio="xMidYMid slice">${backgroundArt(scene.background)}</svg>${things}`;
 }

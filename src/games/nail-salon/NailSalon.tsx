@@ -1,18 +1,20 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { designUrl } from "../../shared/art/design";
 import { icon } from "../../shared/art/icons";
-import { group, INK, path, rect } from "../../shared/art/svg";
+import { darken, group, lighten } from "../../shared/art/svg";
 import { playSfx } from "../../shared/audio/audio";
 import { readLocal, removeLocal, writeLocal } from "../../shared/storage/storage";
-import type { DrawerId, GameProps, StickerPlacement } from "../../shared/types";
-import { ChunkyButton, HomeButton } from "../../shared/ui/Buttons";
+import type { ColourSwatch, DrawerId, GameProps, StickerPlacement } from "../../shared/types";
 import { Art } from "../../shared/ui/Art";
-import { CreationShelf, OptionButton, ScrollDrawer, StageShow, SwatchGrid, ToolTile, useUndoable } from "../../shared/ui/Salon";
-import { Sparkles } from "../../shared/ui/Sparkles";
+import { ChunkyButton, UiIcon } from "../../shared/ui/Buttons";
+import { CreationShelf, StageShow, useUndoable } from "../../shared/ui/Salon";
+import { Choice, SidePanel } from "../../shared/ui/SidePanel";
+import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
 import { NAIL_COLOURS, nailHex } from "./data/colours";
 import { NAIL_PATTERNS, nailPattern } from "./data/patterns";
 import { NAIL_STICKERS } from "./data/stickers";
-import { FINGERS, HAND_MARKUP, HAND_VIEWBOX, NAIL_PATHS, NAIL_SHAPES, type NailDesign, type NailSet, type NailStyle, nailMarkup, nailTransform, plainNail, plainSet, stickerMarkup } from "./hand";
-import { handImage, saveDesign } from "./shelf";
+import { FINGERS, HAND_VIEWBOX, handPicture, NAIL_PATHS, NAIL_SHAPES, type NailDesign, type NailSet, type NailStyle, nailMarkup, nailTransform, plainNail, plainSet, showSet, stickerMarkup } from "./hand";
+import { saveDesign } from "./shelf";
 import "./nails.css";
 
 interface Draft {
@@ -22,14 +24,37 @@ interface Draft {
 const DRAFT_KEY = "nail-draft";
 const NAIL_BOX = "-52 -70 104 156";
 const nailPicture = (nail: NailStyle, uid: string) => nailMarkup(nail, uid);
-const CATWALK_ART = `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round">${path("M36 40H64L94 94H6Z", "#C3B6EE")}</g>` + group("translate(22 0) scale(.56)", icon("star", { mood: "joy" }));
-const SHELF_ART = `<g stroke="${INK}" stroke-width="4">${rect(4, 44, 92, 10, 3, "#C99B73")}${rect(4, 88, 92, 10, 3, "#C99B73")}</g>` + group("translate(8 4) scale(.4)", icon("polish")) + group("translate(52 4) scale(.4)", icon("polish", { colour: "#5FC9C3" })) + group("translate(30 48) scale(.4)", icon("polish", { colour: "#9C86D9" }));
+
+/** The part of the picture that holds the hand, and moves closer while placing stickers. */
+const VIEW = { x: 212, y: 0, w: 534, h: 694 };
+
+/** A polish bottle, painted like the ones in the approved picture. */
+function bottle({ id, hex, glitter }: ColourSwatch): string {
+  const [dark, light] = [darken(hex, 0.38), lighten(hex, 0.42)];
+  const shade = (n: string, a: string, b: string, c: string) => `<linearGradient id="b${n}-${id}"><stop stop-color="${a}"/><stop offset=".3" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`;
+  const dots = glitter ? Array.from({ length: 26 }, (_, i) => `<circle cx="${8 + ((i * 17) % 29)}" cy="${36 + ((i * 11) % 34)}" r="${0.7 + (i % 3) * 0.35}" fill="${i % 2 ? "#fff" : light}"/>`).join("") : "";
+  return `${shade("c", darken(hex, 0.12), lighten(hex, 0.16), darken(hex, 0.24))}${shade("g", lighten(hex, 0.12), hex, darken(hex, 0.16))}<g stroke="${dark}" stroke-width="1.3" stroke-linejoin="round"><path d="M1 40Q1 32.500 9 32.500H35Q43 32.500 43 40V65Q43 74 34 74H10Q1 74 1 65Z" fill="${lighten(hex, 0.3)}"/><path d="M9.500 3Q9.500 1 13 1H31Q34.500 1 34.500 3L35.500 31Q35.500 33.500 32 33.500H12Q8.500 33.500 8.500 31Z" fill="url(#bc-${id})"/></g><path d="M4 41Q4 35.500 10 35.500H34Q40 35.500 40 41V62Q40 69.500 32 69.500H12Q4 69.500 4 62Z" fill="url(#bg-${id})"/>${dots}<path d="M8 40Q8 38 11 38H16L11 42L10.500 58Q8 56 8 50Z" fill="#fff" opacity=".6"/><path d="M13 5L13 29" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".35"/><ellipse cx="22" cy="3" rx="11" ry="1.500" fill="#fff" opacity=".25"/>`;
+}
+const BOTTLES = NAIL_COLOURS.map((c) => ({ colour: c, art: bottle(c) }));
+
+function BottleGrid({ selected, onPick }: { selected?: string; onPick: (c: ColourSwatch) => void }) {
+  return (
+    <div className="bottles">
+      {BOTTLES.map(({ colour, art }) => (
+        <button key={colour.id} type="button" className="swatch" aria-label={colour.id.replaceAll("-", " ")} aria-pressed={selected === colour.id} onClick={() => { playSfx("tap"); onPick(colour); }}>
+          <Art markup={art} viewBox="-1 -1 46 78" />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function NailSalon({ goHome }: GameProps) {
-  const [start] = useState<Draft>(() => readLocal<Draft>(DRAFT_KEY, { nails: plainSet() }));
+  const [start] = useState<Draft>(() => readLocal<Draft>(DRAFT_KEY, { nails: showSet() }));
   const nails = useUndoable<NailSet>(() => start.nails);
   const [editing, setEditing] = useState(start.editing);
   const [selected, setSelected] = useState(2);
+  const size = useStageSize();
   const [drawer, setDrawer] = useState<DrawerId>("colours");
   const [patternStep, setPatternStep] = useState<"choose" | "colour">("choose");
   const [slot, setSlot] = useState(0);
@@ -45,8 +70,8 @@ export default function NailSalon({ goHome }: GameProps) {
   const update = (now: NailSet, patch: (n: NailStyle) => NailStyle) => now.map((n, i) => (i === selected ? patch(n) : n)) as NailSet;
   const style = (patch: Partial<NailStyle>) => nails.change((now) => update(now, (n) => ({ ...n, ...patch })));
   const toggleDrawer = (id: DrawerId) => {
-    setDrawer((open) => (open === id ? null : id));
-    setPatternStep(id === "patterns" && nail.pattern !== "none" ? "colour" : "choose");
+    setDrawer(id);
+    setPatternStep("choose");
     setSlot(0);
     setActiveSticker(null);
   };
@@ -68,7 +93,7 @@ export default function NailSalon({ goHome }: GameProps) {
   const editSticker = (index: number, patch: (s: StickerPlacement) => StickerPlacement) => (now: NailSet) => update(now, (n) => ({ ...n, stickers: n.stickers.map((s, i) => (i === index ? patch(s) : s)) }));
   const addSticker = (stickerId: string) => {
     const count = nail.stickers.length;
-    nails.change((now) => update(now, (n) => ({ ...n, stickers: [...n.stickers, { stickerId, x: [0, -10, 10, 0][count % 4], y: [20, -4, 46, 58][count % 4], scale: 1, rotation: 0 }] })));
+    nails.change((now) => update(now, (n) => ({ ...n, stickers: [...n.stickers, { stickerId, x: [0, -10, 10, 0][count % 4], y: [22, 0, 46, 56][count % 4], scale: 1.3, rotation: 0 }] })));
     setActiveSticker(count);
     playSfx("sparkle");
   };
@@ -93,13 +118,14 @@ export default function NailSalon({ goHome }: GameProps) {
   };
   const tweak = (patch: (s: StickerPlacement) => StickerPlacement) => activeSticker !== null && nails.change(editSticker(activeSticker, patch));
 
+  /** Stickers are small, so the chosen nail comes closer while they are placed. */
   const zoom = useMemo(() => {
-    if (drawer !== "stickers") return "translate(0px, 0px) scale(1)";
+    if (drawer !== "stickers") return "none";
     const f = FINGERS[selected];
-    const rad = (f.turn * Math.PI) / 180;
-    const [cx, cy] = [f.x - 15 * Math.sin(rad), f.y + 15 * Math.cos(rad)];
-    const k = 2.3;
-    return `translate(${330 - cx * k}px, ${285 - cy * k}px) scale(${k})`;
+    const k = 2.1;
+    const left = Math.min(0, Math.max(VIEW.w - VIEW.w * k, VIEW.w / 2 - (f.x - VIEW.x) * k));
+    const top = Math.min(0, Math.max(VIEW.h - VIEW.h * k, VIEW.h / 2 - 20 - f.y * k));
+    return `translate(${left}px, ${top}px) scale(${k})`;
   }, [drawer, selected]);
 
   const startFresh = () => {
@@ -118,6 +144,7 @@ export default function NailSalon({ goHome }: GameProps) {
         title="Shop Shelf"
         itemName="Nail design"
         newArt={icon("polish")}
+        draw={(design) => <Art markup={handPicture(design.nails, `d${design.id}`)} viewBox={HAND_VIEWBOX} />}
         goHome={goHome}
         onBack={() => setView("salon")}
         onNew={startFresh}
@@ -131,154 +158,131 @@ export default function NailSalon({ goHome }: GameProps) {
     );
 
   const pattern = nailPattern(nail.pattern);
+  const panel = 386 + (size.width - 1152);
+  const tool = (id: DrawerId, label: string, art: string, y: number, h: number) => <PictureButton label={label} art={art} x={21} y={y} w={186} h={h} aria-expanded={drawer === id} onClick={() => toggleDrawer(id)} />;
   return (
-    <main className="screen salon">
-      <Sparkles seed={2} />
-      <header className="topbar">
-        <HomeButton onClick={goHome} />
-        <h1 className="sr-only">Nail Salon</h1>
-        <div className="nail-picker">
-          {FINGERS.map((f, i) => (
-            <button key={f.name} type="button" className="nail-chip" aria-label={`${f.name} nail`} aria-pressed={i === selected} onClick={() => selectNail(i)}>
-              <Art markup={nailPicture(nails.value[i], `chip${i}`) + nails.value[i].stickers.map(stickerMarkup).join("")} viewBox={NAIL_BOX} />
-            </button>
-          ))}
-        </div>
-        <span className="grow" />
-        <ChunkyButton label="Undo" icon="undo" disabled={!nails.canUndo} onClick={undo} />
-        <ChunkyButton label="Erase" icon="erase" sfx="swish" onClick={() => { setActiveSticker(null); setPatternStep("choose"); style(plainNail(nail.shape)); }} />
-      </header>
-      <div className="salon-body">
-        <div className="tool-column">
-          <ToolTile label="Colours" art={icon("polish")} open={drawer === "colours"} onClick={() => toggleDrawer("colours")} />
-          <ToolTile label="Patterns" art={group("translate(50 50) scale(.62) translate(0 -2)", nailPicture({ ...plainNail("oval"), baseColour: "bubblegum", pattern: "polka-dots", patternColours: ["snow-white"] }, "tile-p"))} open={drawer === "patterns"} onClick={() => toggleDrawer("patterns")} />
-          <ToolTile label="Stickers" art={icon("unicorn")} open={drawer === "stickers"} onClick={() => toggleDrawer("stickers")} />
-          <ToolTile label="Shapes" art={icon("nailfile")} open={drawer === "shapes"} onClick={() => toggleDrawer("shapes")} />
-        </div>
-        {drawer === "colours" && (
-          <ScrollDrawer
-            label="Colours"
-            header={
-              <ChunkyButton label="Glitter" aria-pressed={nail.glitter} sfx="sparkle" onClick={() => style({ glitter: !nail.glitter })}>
-                <Art markup={icon("sparkle")} className="ui-icon" />
-                Glitter
-              </ChunkyButton>
-            }
-          >
-            <SwatchGrid colours={NAIL_COLOURS} selected={nail.baseColour} onPick={(c) => style({ baseColour: c.id, ...(c.glitter && { glitter: true }) })} />
-          </ScrollDrawer>
-        )}
-        {drawer === "patterns" && patternStep === "choose" && (
-          <ScrollDrawer label="Patterns">
-            <div className="options tall">
-              <OptionButton label="No pattern" selected={nail.pattern === "none"} viewBox={NAIL_BOX} art={nailPicture({ ...nail, pattern: "none", glitter: false, shape: "oval" }, "p-none")} onClick={() => style({ pattern: "none", patternColours: [] })} />
-              {NAIL_PATTERNS.map((p) => (
-                <OptionButton
-                  key={p.id}
-                  label={p.id.replaceAll("-", " ")}
-                  selected={nail.pattern === p.id}
-                  viewBox={NAIL_BOX}
-                  art={nailPicture({ ...nail, shape: "oval", glitter: false, pattern: p.id, patternColours: p.defaults }, `p-${p.id}`)}
-                  onClick={() => {
-                    if (nail.pattern !== p.id) style({ pattern: p.id, patternColours: p.defaults });
-                    setSlot(0);
-                    setPatternStep("colour");
-                  }}
-                />
-              ))}
-            </div>
-          </ScrollDrawer>
-        )}
-        {drawer === "patterns" && patternStep === "colour" && pattern && (
-          <ScrollDrawer
-            label="Pattern colours"
-            header={
-              <>
-                <ChunkyButton label="All patterns" icon="back" onClick={() => setPatternStep("choose")} />
-                {nail.patternColours.map((c, i) => (
-                  <button key={i} type="button" className="slot" aria-label={`Pattern colour ${i + 1}`} aria-pressed={slot === i} style={{ background: nailHex(c) }} onClick={() => { playSfx("tap"); setSlot(i); }} />
-                ))}
-              </>
-            }
-          >
-            <SwatchGrid colours={NAIL_COLOURS} selected={nail.patternColours[slot]} onPick={(c) => style({ patternColours: nail.patternColours.map((old, i) => (i === slot ? c.id : old)) })} />
-          </ScrollDrawer>
-        )}
-        {drawer === "stickers" && (
-          <ScrollDrawer label="Stickers">
-            <div className="options">
-              {NAIL_STICKERS.map((s) => (
-                <OptionButton key={s.id} label={s.id.replaceAll("-", " ")} art={s.art} onClick={() => addSticker(s.id)} />
-              ))}
-            </div>
-          </ScrollDrawer>
-        )}
-        {drawer === "shapes" && (
-          <ScrollDrawer label="Shapes">
-            <div className="options tall two">
-              {NAIL_SHAPES.map((shape) => (
-                <OptionButton
-                  key={shape}
-                  label={shape}
-                  selected={nail.shape === shape}
-                  viewBox={NAIL_BOX}
-                  art={nailPicture({ ...nail, shape }, `s-${shape}`)}
-                  onClick={() => {
-                    if (nail.shape === shape) return;
-                    style({ shape });
-                    setFiling((n) => n + 1);
-                    playSfx("swish");
-                  }}
-                />
-              ))}
-            </div>
-          </ScrollDrawer>
-        )}
-        <div className="salon-stage" onPointerDown={() => setActiveSticker(null)}>
-          <svg viewBox={HAND_VIEWBOX} role="img" aria-label="Cartoon hand">
-            <g className="hand-zoom" style={{ transform: zoom }}>
-              <g data-testid="hand" dangerouslySetInnerHTML={{ __html: HAND_MARKUP }} />
-              {FINGERS.map((f, i) => {
-                const n = nails.value[i];
-                const isSelected = i === selected;
-                return (
-                  <g key={f.name} ref={isSelected ? nailRef : undefined} transform={nailTransform(f)} data-nail={i} onClick={() => selectNail(i)}>
-                    <rect x="-46" y="-80" width="92" height="180" rx="40" fill="transparent" />
-                    {isSelected && <path d={NAIL_PATHS[n.shape]} className="nail-glow" />}
-                    <g className="nail-art" dangerouslySetInnerHTML={{ __html: nailMarkup(n, `nail${i}`) }} />
-                    {n.stickers.map((s, k) => (
-                      <g key={k} className={isSelected && drawer === "stickers" ? "sticker live" : "sticker"} data-sticker={s.stickerId}
-                        {...(isSelected && drawer === "stickers" && { onPointerDown: (e: ReactPointerEvent<SVGGElement>) => stickerDown(e, k), onPointerMove: stickerMove, onPointerUp: () => { drag.current = null; }, onPointerCancel: () => { drag.current = null; } })}
-                      >
-                        {isSelected && activeSticker === k && <circle cx={s.x} cy={s.y} r={22 * s.scale} className="sticker-ring" />}
-                        <g dangerouslySetInnerHTML={{ __html: stickerMarkup(s) }} />
-                      </g>
-                    ))}
-                    {isSelected && filing > 0 && <g key={filing} className="filing" dangerouslySetInnerHTML={{ __html: group("translate(-30 -78) scale(.6)", icon("nailfile")) }} />}
-                  </g>
-                );
-              })}
-            </g>
+    <Stage size={size} plate="plate-nail" className="nails">
+      <h1 className="sr-only">Nail Salon</h1>
+      <div className="hand-view" style={{ left: VIEW.x, top: VIEW.y, width: VIEW.w, height: VIEW.h }} onPointerDown={() => setActiveSticker(null)}>
+        <div className="hand-zoom" style={{ transform: zoom }}>
+          <img src={designUrl("plate-nail")} alt="" draggable={false} style={{ left: -VIEW.x, top: -VIEW.y }} data-testid="hand" />
+          <svg viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`} width={VIEW.w} height={VIEW.h} role="img" aria-label="Cartoon hand">
+            {FINGERS.map((f, i) => {
+              const n = nails.value[i];
+              const isSelected = i === selected;
+              return (
+                <g key={f.name} ref={isSelected ? nailRef : undefined} transform={nailTransform(f)} data-nail={i} aria-label={`${f.name} nail`} onClick={() => selectNail(i)}>
+                  <rect x="-38" y="-46" width="76" height="136" rx="36" fill="transparent" />
+                  {isSelected && <path d={NAIL_PATHS[n.shape]} transform={f.down ? "translate(0 44) scale(1 -1)" : undefined} className="nail-glow" />}
+                  <g className="nail-art" dangerouslySetInnerHTML={{ __html: nailMarkup(n, `nail${i}`, f.down) }} />
+                  {n.stickers.map((s, k) => (
+                    <g key={k} className={isSelected && drawer === "stickers" ? "sticker live" : "sticker"} data-sticker={s.stickerId}
+                      {...(isSelected && drawer === "stickers" && { onPointerDown: (e: ReactPointerEvent<SVGGElement>) => stickerDown(e, k), onPointerMove: stickerMove, onPointerUp: () => { drag.current = null; }, onPointerCancel: () => { drag.current = null; } })}
+                    >
+                      {isSelected && activeSticker === k && <circle cx={s.x} cy={s.y} r={22 * s.scale} className="sticker-ring" />}
+                      <g dangerouslySetInnerHTML={{ __html: stickerMarkup(s) }} />
+                    </g>
+                  ))}
+                  {isSelected && filing > 0 && <g key={filing} className="filing" dangerouslySetInnerHTML={{ __html: group(`translate(-30 ${f.down ? 60 : -78}) scale(.6)`, icon("nailfile")) }} />}
+                </g>
+              );
+            })}
           </svg>
-          {activeSticker !== null && nail.stickers[activeSticker] && (
-            <div className="stage-tools" onPointerDown={(e) => e.stopPropagation()}>
-              <ChunkyButton label="Smaller sticker" icon="minus" onClick={() => tweak((s) => ({ ...s, scale: Math.max(0.5, s.scale - 0.2) }))} />
-              <ChunkyButton label="Bigger sticker" icon="plus" onClick={() => tweak((s) => ({ ...s, scale: Math.min(2.2, s.scale + 0.2) }))} />
-              <ChunkyButton label="Turn sticker" icon="replay" onClick={() => tweak((s) => ({ ...s, rotation: (s.rotation + 30) % 360 }))} />
-              <ChunkyButton label="Remove sticker" icon="trash" onClick={() => { nails.change((now) => update(now, (n) => ({ ...n, stickers: n.stickers.filter((_, i) => i !== activeSticker) }))); setActiveSticker(null); }} />
-            </div>
-          )}
-        </div>
-        <div className="tool-column right">
-          <ToolTile label="Shelf" art={SHELF_ART} open={false} onClick={() => setView("shelf")} />
-          <ToolTile label="Catwalk" art={CATWALK_ART} open={false} onClick={() => { setActiveSticker(null); setView("catwalk"); }} />
         </div>
       </div>
+      <PictureButton label="Home" art="home-nail" x={21} y={11} w={168} h={141} onClick={goHome} />
+      {tool("colours", "Colours", "t-colours", 162, 143)}
+      {tool("patterns", "Patterns", "t-patterns", 308, 126)}
+      {tool("stickers", "Stickers", "t-stickers", 437, 121)}
+      {tool("shapes", "Shapes", "t-shapes", 562, 122)}
+      <PictureButton label="Erase" art="t-erase" x={21} y={695} w={223} h={149} sfx="swish" onClick={() => { setActiveSticker(null); setPatternStep("choose"); style(plainNail(nail.shape)); }} />
+      <PictureButton label="Catwalk" art="t-catwalk" x={263} y={695} w={233} h={149} onClick={() => { setActiveSticker(null); setView("catwalk"); }} />
+      <PictureButton label="Shelf" art="t-shelf" x={512} y={695} w={214} h={149} onClick={() => setView("shelf")} />
+      {nails.canUndo && <button type="button" className="round-tool lilac" aria-label="Undo" style={{ left: 204, top: 28 }} onClick={() => { playSfx("tap"); undo(); }}><UiIcon name="undo" /></button>}
+
+      {drawer === "colours" && (
+        <SidePanel label="Colours" width={panel}>
+          <BottleGrid selected={nail.baseColour} onPick={(c) => style({ baseColour: c.id, glitter: Boolean(c.glitter) })} />
+        </SidePanel>
+      )}
+      {drawer === "patterns" && patternStep === "choose" && (
+        <SidePanel label="Patterns" width={panel}>
+          <div className="choice-grid tall">
+            <Choice label="No pattern" selected={nail.pattern === "none"} viewBox={NAIL_BOX} art={nailPicture({ ...nail, pattern: "none", glitter: false, shape: "oval" }, "p-none")} onClick={() => style({ pattern: "none", patternColours: [] })} />
+            {NAIL_PATTERNS.map((p) => (
+              <Choice
+                key={p.id}
+                label={p.id.replaceAll("-", " ")}
+                selected={nail.pattern === p.id}
+                viewBox={NAIL_BOX}
+                art={nailPicture({ ...nail, shape: "oval", glitter: false, pattern: p.id, patternColours: p.defaults }, `p-${p.id}`)}
+                onClick={() => {
+                  if (nail.pattern !== p.id) style({ pattern: p.id, patternColours: p.defaults });
+                  setSlot(0);
+                  setPatternStep("colour");
+                }}
+              />
+            ))}
+          </div>
+        </SidePanel>
+      )}
+      {drawer === "patterns" && patternStep === "colour" && pattern && (
+        <SidePanel
+          label="Pattern"
+          width={panel}
+          head={
+            <>
+              <ChunkyButton label="All patterns" icon="back" onClick={() => setPatternStep("choose")} />
+              {nail.patternColours.map((c, i) => (
+                <button key={i} type="button" className="slot" aria-label={`Pattern colour ${i + 1}`} aria-pressed={slot === i} style={{ background: nailHex(c) }} onClick={() => { playSfx("tap"); setSlot(i); }} />
+              ))}
+            </>
+          }
+        >
+          <BottleGrid selected={nail.patternColours[slot]} onPick={(c) => style({ patternColours: nail.patternColours.map((old, i) => (i === slot ? c.id : old)) })} />
+        </SidePanel>
+      )}
+      {drawer === "stickers" && (
+        <SidePanel label="Stickers" width={panel}>
+          <div className="choice-grid">
+            {NAIL_STICKERS.map((s) => <Choice key={s.id} label={s.id.replaceAll("-", " ")} art={s.art} onClick={() => addSticker(s.id)} />)}
+          </div>
+        </SidePanel>
+      )}
+      {drawer === "shapes" && (
+        <SidePanel label="Shapes" width={panel}>
+          <div className="choice-grid tall two">
+            {NAIL_SHAPES.map((shape) => (
+              <Choice
+                key={shape}
+                label={shape}
+                selected={nail.shape === shape}
+                viewBox={NAIL_BOX}
+                art={nailPicture({ ...nail, shape }, `s-${shape}`)}
+                onClick={() => {
+                  if (nail.shape === shape) return;
+                  style({ shape });
+                  setFiling((n) => n + 1);
+                  playSfx("swish");
+                }}
+              />
+            ))}
+          </div>
+        </SidePanel>
+      )}
+      {activeSticker !== null && nail.stickers[activeSticker] && (
+        <div className="sticker-tools">
+          <ChunkyButton label="Smaller sticker" icon="minus" onClick={() => tweak((s) => ({ ...s, scale: Math.max(0.5, s.scale - 0.2) }))} />
+          <ChunkyButton label="Bigger sticker" icon="plus" onClick={() => tweak((s) => ({ ...s, scale: Math.min(2.4, s.scale + 0.2) }))} />
+          <ChunkyButton label="Turn sticker" icon="replay" onClick={() => tweak((s) => ({ ...s, rotation: (s.rotation + 30) % 360 }))} />
+          <ChunkyButton label="Remove sticker" icon="trash" onClick={() => { nails.change((now) => update(now, (n) => ({ ...n, stickers: n.stickers.filter((_, i) => i !== activeSticker) }))); setActiveSticker(null); }} />
+        </div>
+      )}
       {view === "catwalk" && (
         <StageShow
           label="Catwalk"
           kind="catwalk"
-          image={handImage(nails.value)}
+          picture={<Art markup={handPicture(nails.value, "walk")} viewBox={HAND_VIEWBOX} />}
           durationMs={6000}
           onDone={() => {
             void saveDesign(nails.value, editing).then((design) => {
@@ -288,6 +292,6 @@ export default function NailSalon({ goHome }: GameProps) {
           }}
         />
       )}
-    </main>
+    </Stage>
   );
 }

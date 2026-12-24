@@ -2,74 +2,10 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import type { UiIconName } from "../art/uiIcons";
 import { playSfx } from "../audio/audio";
 import { type CollectionName, listItems } from "../storage/storage";
-import type { ColourFamily, ColourSwatch } from "../types";
 import { Art } from "./Art";
 import { ChunkyButton, HomeButton } from "./Buttons";
 import { Confetti, Sparkles } from "./Sparkles";
 import "./salon.css";
-
-/** One chunky tool. Tapping it opens its drawer; the parent keeps only one open. */
-export function ToolTile({ label, art, open, onClick }: { label: string; art: string; open: boolean; onClick: () => void }) {
-  return (
-    <ChunkyButton label={label} aria-expanded={open} className="tool-tile" onClick={onClick}>
-      <Art markup={art} viewBox="-3 -3 106 106" />
-      <span>{label}</span>
-    </ChunkyButton>
-  );
-}
-
-export function ScrollDrawer({ label, header, children }: { label: string; header?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="drawer" aria-label={`${label} drawer`}>
-      {header && <div className="drawer-header">{header}</div>}
-      <div className="drawer-scroll">{children}</div>
-    </section>
-  );
-}
-
-const FAMILY_ORDER: ColourFamily[] = ["pastel", "light", "bold", "neon", "dark", "metallic"];
-const nameOf = (id: string) => id.replaceAll("-", " ");
-
-export function SwatchGrid({ colours, selected, onPick, allowNone }: { colours: readonly ColourSwatch[]; selected?: string; onPick: (swatch: ColourSwatch) => void; allowNone?: () => void }) {
-  return (
-    <div className="swatches">
-      {allowNone && (
-        <button type="button" className="swatch none" aria-label="None" aria-pressed={!selected} onClick={() => { playSfx("tap"); allowNone(); }} />
-      )}
-      {FAMILY_ORDER.flatMap((family) => colours.filter((c) => c.family === family)).map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          className={`swatch ${c.family} ${c.glitter ? "glitter" : ""}`}
-          style={{ backgroundColor: c.hex }}
-          aria-label={nameOf(c.id)}
-          aria-pressed={selected === c.id}
-          onClick={() => {
-            playSfx("tap");
-            onPick(c);
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-export function OptionButton({ label, art, viewBox = "-3 -3 106 106", selected, wide, onClick }: { label: string; art: string; viewBox?: string; selected?: boolean; wide?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className={`option ${wide ? "wide" : ""}`}
-      aria-label={label}
-      aria-pressed={Boolean(selected)}
-      onClick={() => {
-        playSfx("tap");
-        onClick();
-      }}
-    >
-      <Art markup={art} viewBox={viewBox} />
-    </button>
-  );
-}
 
 /** Current value plus undo. `replace` changes the value without adding an undo step (used while dragging). */
 export function useUndoable<T>(initial: () => T) {
@@ -112,11 +48,13 @@ export interface SavedCreation {
 }
 
 /** The Shop Shelf and the Lookbook: every past creation, newest first. */
-export function CreationShelf<T extends SavedCreation>({ collection, title, itemName, newArt, onEdit, onNew, onBack, goHome }: {
+export function CreationShelf<T extends SavedCreation>({ collection, title, itemName, newArt, draw, onEdit, onNew, onBack, goHome }: {
   collection: CollectionName;
   title: string;
   itemName: string;
   newArt: string;
+  /** The creation itself, drawn fresh so it is always sharp. */
+  draw: (item: T) => ReactNode;
   onEdit: (item: T) => void;
   onNew: () => void;
   onBack: () => void;
@@ -142,7 +80,7 @@ export function CreationShelf<T extends SavedCreation>({ collection, title, item
       <div className="shelves">
         {items?.map((item, i) => (
           <button key={item.id} type="button" className="shelf-item" aria-label={`${itemName} ${items.length - i}`} onClick={() => { playSfx("sparkle"); setViewing(item); }}>
-            <img src={item.thumbnailDataUrl} alt="" draggable={false} />
+            {draw(item)}
           </button>
         ))}
         {items && Array.from({ length: Math.max(8 - items.length, (4 - (items.length % 4)) % 4) }, (_, i) => <span key={i} className="shelf-item empty" />)}
@@ -150,7 +88,7 @@ export function CreationShelf<T extends SavedCreation>({ collection, title, item
       {viewing && (
         <div className="overlay" onClick={() => setViewing(undefined)}>
           <div className="panel shelf-view" role="dialog" aria-label={itemName} onClick={(e) => e.stopPropagation()}>
-            <img src={viewing.thumbnailDataUrl} alt="" draggable={false} />
+            <div className="shelf-picture">{draw(viewing)}</div>
             <div className="panel-row">
               <ChunkyButton label="Close" icon="close" onClick={() => setViewing(undefined)} />
               <ChunkyButton label="Edit" className="panel-main" colour="var(--star)" onClick={() => onEdit(viewing)}>
@@ -165,7 +103,7 @@ export function CreationShelf<T extends SavedCreation>({ collection, title, item
 }
 
 /** A finished creation shows off on stage, then `onDone` runs (once). */
-export function StageShow({ label, kind, image, durationMs, onDone }: { label: string; kind: "catwalk" | "showcase"; image: string; durationMs: number; onDone: () => void }) {
+export function StageShow({ label, kind, picture, durationMs, onDone }: { label: string; kind: "catwalk" | "showcase"; picture: ReactNode; durationMs: number; onDone: () => void }) {
   const done = useRef(onDone);
   done.current = onDone;
   const finished = useRef(false);
@@ -189,7 +127,7 @@ export function StageShow({ label, kind, image, durationMs, onDone }: { label: s
       <span className="beam left" />
       <span className="beam right" />
       <span className="runway" />
-      <img src={image} alt="" className="star-turn" style={{ animationDuration: `${durationMs}ms` }} />
+      <div className="star-turn" style={{ animationDuration: `${durationMs}ms` }}>{picture}</div>
       <span className="curtain left" />
       <span className="curtain right" />
       <Sparkles count={34} seed={3} />

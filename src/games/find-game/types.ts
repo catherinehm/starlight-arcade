@@ -17,6 +17,8 @@ export interface FindScene {
   theme: string;
   background: string;
   anchorSlots: { x: number; y: number }[];
+  /** Smaller things for a room that is already full of painted details. */
+  itemScale?: number;
   clutterItemIds: string[];
   stage1Targets: FindTarget[];
   bonusPool: FindTarget[];

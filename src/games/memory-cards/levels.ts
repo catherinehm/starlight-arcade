@@ -1,5 +1,5 @@
+import { designUrl } from "../../shared/art/design";
 import { icon, type IconName } from "../../shared/art/icons";
-import { group, type Mood } from "../../shared/art/svg";
 
 export interface MemoryCardArt {
   id: string;
@@ -21,31 +21,20 @@ export interface MemoryLevelConfig {
 }
 
 const ART = new Map<string, MemoryCardArt>();
-function add(theme: string, name: IconName, colour?: string, mood?: Mood, hat?: IconName, hatColour?: string): string {
-  const id = [name, colour, mood, hat].filter(Boolean).join("|");
-  if (!ART.has(id)) {
-    const body = icon(name, { colour, mood });
-    const image = hat ? group("translate(0 12) scale(0.88) translate(7 2)", body) + group(`translate(${name === "unicorn" ? "80 26" : "50 17"}) scale(0.34) translate(-50 -50)`, icon(hat, { colour: hatColour })) : body;
-    ART.set(id, { id, theme, image, distinctKey: `${name}/${hat ?? "plain"}/${colour ?? "own"}` });
-  }
-  return id;
+function add(theme: string, name: IconName): string {
+  if (!ART.has(name)) ART.set(name, { id: name, theme, image: icon(name), distinctKey: name });
+  return name;
 }
 export const cardArt = (id: string): MemoryCardArt => ART.get(id)!;
 
-// Every character differs in colour, topping and expression at once.
-const DUMPLINGS = [
-  add("dumplings", "dumpling", "#F6B8CC", "happy", "cherry"),
-  add("dumplings", "dumpling", "#8FE3DC", "sleepy", "leaf"),
-  add("dumplings", "dumpling", "#FFD66B", "joy", "crown", "#F07FA8"),
-  add("dumplings", "dumpling", "#C3B6EE", "wow", "star"),
-  add("dumplings", "dumpling", "#FFF8EE", "cheeky", "bow", "#EE6B7B"),
-];
-const UNICORNS = [
-  add("unicorns", "unicorn", "#F07FA8", "happy"),
-  add("unicorns", "unicorn", "#5FC9C3", "joy", "flower", "#FFFFFF"),
-  add("unicorns", "unicorn", "#FFB26B", "sleepy", "heart"),
-  add("unicorns", "unicorn", "#7A5FC4", "wow", "butterfly", "#9FD3F2"),
-];
+/** A squishy friend cut from the approved picture. The word before the bar is read aloud. */
+function friend(theme: string, name: string, art: string): string {
+  const id = `${name}|${art}`;
+  ART.set(id, { id, theme, image: `<image href="${designUrl(art)}" x="-2" y="-2" width="104" height="104"/>`, distinctKey: art });
+  return id;
+}
+const DUMPLINGS = [friend("dumplings", "bow dumpling", "d-pink"), friend("dumplings", "sprinkle dumpling", "d-teal"), friend("dumplings", "star dumpling", "d-purple"), friend("dumplings", "heart dumpling", "d-mint"), friend("dumplings", "peach dumpling", "d-yellow")];
+const UNICORNS = [friend("unicorns", "blue unicorn", "u-blue"), friend("unicorns", "flower unicorn", "u-pink"), friend("unicorns", "mint unicorn", "u-mint"), friend("unicorns", "rosy unicorn", "u-peach")];
 const many = (theme: string, names: IconName[]) => names.map((name) => add(theme, name));
 
 const LEVELS: [theme: string, columns: number, rows: number, allowedErrors: number, cardSet: string[]][] = [

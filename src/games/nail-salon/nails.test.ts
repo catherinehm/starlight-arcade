@@ -3,7 +3,7 @@ import { ICON_NAMES } from "../../shared/art/icons";
 import { NAIL_COLOURS, NAIL_PALETTE_MIN, nailHex } from "./data/colours";
 import { NAIL_PATTERNS, NAIL_PATTERNS_MIN } from "./data/patterns";
 import { NAIL_STICKERS, NAIL_STICKERS_MIN } from "./data/stickers";
-import { HAND_MARKUP, NAIL_PATHS, NAIL_SHAPES, nailMarkup, plainNail } from "./hand";
+import { FINGERS, HAND_ART, NAIL_PATHS, NAIL_SHAPES, nailMarkup, plainNail, showSet } from "./hand";
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length;
 
@@ -37,10 +37,14 @@ describe("nail salon libraries", () => {
 });
 
 describe("hand", () => {
-  it("is plain: only skin and outline, no face or markings", () => {
-    const fills = new Set([...HAND_MARKUP.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]));
-    expect(fills).toEqual(new Set(["#3E4A6B", "#FBD9C0"]));
-    expect(HAND_MARKUP).not.toContain("circle");
+  it("is the approved painted hand, with nothing drawn on it but nails", () => {
+    expect(HAND_ART.match(/<\w+/g)).toEqual(["<image"]);
+    expect(FINGERS).toHaveLength(5);
+  });
+  it("shows the approved set first", () => {
+    const set = showSet();
+    expect(set.map((n) => n.baseColour)).toEqual(["jet-black", "ruby-red", "emerald", "aqua", "electric-magenta"]);
+    for (const n of set) for (const s of n.stickers) expect(NAIL_STICKERS.some((k) => k.id === s.stickerId)).toBe(true);
   });
   it("draws five different nail shapes in the chosen polish", () => {
     expect(unique(NAIL_SHAPES.map((s) => NAIL_PATHS[s]))).toBe(true);

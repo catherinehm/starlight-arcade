@@ -1,124 +1,118 @@
-import { circle, ellipse, INK, path } from "../../../shared/art/svg";
+import { icon } from "../../../shared/art/icons";
+import { circle, edge, group } from "../../../shared/art/svg";
 
 export const HAIR_ZONES = ["base", "bangs", "streaks", "tips", "underlayer"] as const;
 export type HairZone = (typeof HAIR_ZONES)[number];
 
+/** A lock of hair drawn to match the painting. */
+export interface Tress {
+  d: string;
+  /** Fine lines that follow the hair. */
+  strands?: string;
+  shine?: string;
+  /** Where the tips colour fades in, from y to y. */
+  tips?: [from: number, to: number];
+}
 /**
- * Hair is drawn in a 0 0 600 680 box. In every string {c} is the zone's colour,
- * {d} a darker and {l} a lighter shade of it, and {u} a unique prefix for clip ids.
+ * Every style keeps the painted fringe and crown. `cut` says how much of the painted
+ * length stays; the rest is drawn. The picture box is 0 0 500 528.
  */
 export interface Hairstyle {
   id: string;
   label: string;
-  layers: Record<HairZone, string>;
-  /** Base-coloured parts in front of the face: the crown and any braids. */
-  front: string;
-  /** Tips of parts that sit in front. */
-  frontTips: string;
-  /** Hair ties and clips. */
+  cut: "long" | "bob" | "short" | "pixie";
+  back: Tress[];
+  /** In front of the clothes, tucked under the crown. */
+  front: Tress[];
+  /** On top of everything. */
+  over?: Tress[];
+  /** Hair ties and flowers. */
   extras: string;
+  /** Extras that sit behind the head. */
+  extrasBack?: string;
 }
 
-const mirror = (body: string) => `<g transform="translate(600 0) scale(-1 1)">${body}</g>`;
-const both = (body: string) => body + mirror(body);
-const hair = (d: string) => path(d, "{c}");
-const strand = (d: string) => path(d, "none", 'stroke="{d}" stroke-width="4"');
-const shine = (d: string) => path(d, "none", 'stroke="{l}" stroke-width="9"');
-/** The part of `body` below a wavy line at height y. */
-const below = (body: string, y: number, id: string) =>
-  `<clipPath id="{u}${id}"><path d="M-40 ${y}${"q20 -26 40 0t40 0".repeat(9)}V760H-40Z"/></clipPath><g clip-path="url(#{u}${id})">${body}</g>`;
-
-const CROWN = hair("M168 340C120 30 480 30 432 340Q420 330 410 300C406 214 372 188 300 186C228 188 194 214 190 300Q180 330 168 340Z") + shine("M206 186Q240 138 296 132") + strand("M300 114V160M250 124Q236 150 230 184M350 124Q364 150 370 184");
-
-const BANGS = {
-  straight: hair("M190 296C186 180 250 158 300 158C350 158 414 180 410 296Q394 280 388 256Q372 290 354 264Q338 294 319 266Q300 296 281 266Q262 294 246 264Q228 290 212 256Q206 280 190 296Z") + strand("M246 262Q244 220 262 186M281 264Q282 220 290 180M319 264Q318 220 310 180M354 262Q356 220 338 186"),
-  swept: hair("M238 164C330 138 414 188 412 308Q390 288 380 254Q326 286 236 264Q208 274 190 300C180 212 206 180 238 164Z") + strand("M236 264Q286 226 296 176M380 254Q366 214 330 190M300 264Q340 244 348 218"),
-  curtain: both(hair("M302 160C288 226 252 250 224 262Q200 276 190 312C178 204 226 158 302 160Z") + strand("M286 180Q256 226 212 252")),
-  wispy: hair("M190 292C186 180 250 158 300 158C350 158 414 180 410 292Q396 262 386 232Q378 262 362 274Q356 246 340 222Q336 256 318 276Q306 250 300 222Q290 258 272 274Q266 246 262 224Q250 262 230 272Q222 250 216 232Q206 262 190 292Z"),
-};
-
-const lock = (length: number, flick = 0) => hair(`M196 250C168 290 164 ${length - 70} ${182 - flick} ${length}C${206 - flick / 2} ${length - 26} 218 ${length - 90} 208 330Q204 286 212 262Z`) + strand(`M192 300Q184 ${(300 + length) / 2} ${188 - flick / 2} ${length - 30}`);
-const nape = (length: number) => both(hair(`M300 300H206C176 380 190 ${length - 40} 214 ${length}Q236 ${length - 6} 246 ${length - 34}Q262 ${length - 12} 276 ${length - 30}L300 ${length - 60}Z`));
-const bun = (x: number, y: number, r: number) => circle(x, y, r, "{c}") + strand(`M${x - r * 0.6} ${y + r * 0.3}Q${x - r * 0.5} ${y - r * 0.7} ${x + r * 0.3} ${y - r * 0.5}Q${x + r * 0.7} ${y} ${x + r * 0.1} ${y + r * 0.4}Q${x - r * 0.3} ${y + r * 0.3} ${x - r * 0.1} ${y - r * 0.05}`) + shine(`M${x - r * 0.72} ${y - r * 0.2}Q${x - r * 0.6} ${y - r * 0.6} ${x - r * 0.3} ${y - r * 0.74}`);
-const bead = (x: number, y: number, turn = 0, size = 1) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">${path("M0 26C-34 14 -34 -22 -6 -26Q2 -8 0 26Z", "{c}")}${path("M0 26C34 14 34 -22 6 -26Q-2 -8 0 26Z", "{c}")}</g>`;
-const tie = (x: number, y: number, colour = "#F07FA8", size = 1) => `<g transform="translate(${x} ${y}) scale(${size})">${path("M0 0L-26 -17Q-33 0 -26 17Z", colour)}${path("M0 0L26 -17Q33 0 26 17Z", colour)}${circle(0, 0, 8, "#FFD66B")}</g>`;
-
-interface Recipe {
-  id: string;
-  label: string;
-  bangs: keyof typeof BANGS;
-  /** Hair behind the head, drawn in the base colour. */
-  back: string;
-  /** Where the tips colour begins on the back hair. */
-  tipsFrom: number;
-  lockLength: number;
-  lockFlick?: number;
-  napeLength?: number;
-  front?: string;
-  frontTips?: string;
-  extras?: string;
-}
-const SHORT_BACK = hair("M172 300C160 380 178 430 214 452H386C422 430 440 380 428 300Z");
-
-const RECIPES: Recipe[] = [
-  { id: "space-buns", label: "Space buns", bangs: "straight", back: both(bun(176, 134, 62)) + SHORT_BACK, tipsFrom: 900, lockLength: 470, lockFlick: 14, extras: tie(206, 176) + tie(394, 176) },
-  {
-    id: "twin-tails", label: "Twin tails", bangs: "straight", tipsFrom: 470, lockLength: 420,
-    back: both(hair("M178 210C96 160 30 260 52 380C66 460 34 510 60 590Q82 566 88 540Q92 590 124 610Q124 570 134 546Q152 566 168 560C146 460 190 330 200 250Z") + strand("M150 240Q84 300 100 420T96 540M170 262Q124 340 134 520") + shine("M92 262Q66 300 72 350")) + SHORT_BACK,
-    extras: tie(176, 226) + tie(424, 226),
-  },
-  { id: "layered-bob", label: "Bob", bangs: "wispy", back: hair("M300 110C140 110 128 260 138 400Q128 450 96 462Q138 492 186 474Q240 490 300 486Q360 490 414 474Q462 492 504 462Q472 450 462 400C472 260 460 110 300 110Z") + strand("M156 330Q150 410 160 460M444 330Q450 410 440 460"), tipsFrom: 418, lockLength: 440, lockFlick: 20 },
-  { id: "long-waves", label: "Long waves", bangs: "curtain", back: hair("M300 104C130 104 128 250 136 320C142 372 92 396 104 452C114 498 78 530 96 580C108 616 150 640 192 626H408C450 640 492 616 504 580C522 530 486 498 496 452C508 396 458 372 464 320C472 250 470 104 300 104Z") + both(strand("M158 330Q160 390 136 430T134 560M182 440Q160 490 172 600")), tipsFrom: 524, lockLength: 500, lockFlick: 10, napeLength: 580 },
-  {
-    id: "braided-crown", label: "Braided crown", bangs: "curtain", tipsFrom: 448, lockLength: 430, napeLength: 510,
-    back: hair("M172 300C142 380 130 440 150 520Q190 556 230 540H370Q410 556 450 520C470 440 458 380 428 300Z") + both(strand("M176 380Q160 460 178 524")),
-    front: [[172, 268, 8], [180, 218, 24], [204, 172, 42], [242, 138, 62], [286, 122, 82], [330, 124, 100], [372, 146, 122], [404, 182, 142], [424, 228, 160], [430, 276, 174]].map(([x, y, t]) => bead(x, y, t, 0.92)).join(""),
-    extras: [[204, 172, "#fff"], [300, 120, "#F6B8CC"], [396, 172, "#fff"]].map(([x, y, col]) => [0, 72, 144, 216, 288].map((a) => circle(Number(x) + 9 * Math.cos((a * Math.PI) / 180), Number(y) + 9 * Math.sin((a * Math.PI) / 180), 7, String(col), 'stroke-width="2.5"')).join("") + circle(Number(x), Number(y), 6, "#FFD66B", 'stroke-width="2.5"')).join(""),
-  },
-  {
-    id: "high-ponytail", label: "High ponytail", bangs: "swept", tipsFrom: 452, lockLength: 440, lockFlick: 8,
-    back: hair("M284 122C300 30 470 20 512 150C548 270 470 330 522 440C540 500 512 560 474 592Q478 550 462 526Q452 570 420 584C440 500 392 430 420 330C436 240 400 160 330 140Z") + strand("M340 104Q440 80 460 190T470 420M390 140Q440 220 432 360T446 520") + shine("M380 66Q446 66 474 126") + SHORT_BACK,
-    extras: tie(316, 116, "#5FC9C3", 1.15),
-  },
-  { id: "side-swept", label: "Side swept", bangs: "swept", back: hair("M300 106C140 106 136 240 146 330C150 420 120 480 138 590Q176 572 196 600Q240 580 300 592Q360 580 404 600Q424 572 462 590C480 480 450 420 454 330C464 240 460 106 300 106Z") + both(strand("M166 340Q168 460 158 560M190 460Q186 520 194 580")), tipsFrom: 500, lockLength: 470, napeLength: 560, extras: `<g transform="translate(386 214) rotate(35)">${path("M-26 -7H26V7H-26Z", "#FFD66B")}</g><g transform="translate(396 238) rotate(35)">${path("M-26 -7H26V7H-26Z", "#F07FA8")}</g>` },
-  { id: "pixie", label: "Pixie", bangs: "swept", back: hair("M300 104C150 100 128 230 144 330L120 352L154 372L140 408L186 408L196 436H404L414 408L460 408L446 372L480 352L456 330C472 230 450 100 300 104Z"), tipsFrom: 362, lockLength: 380, lockFlick: 14, napeLength: 460 },
-  {
-    id: "low-braids", label: "Two braids", bangs: "straight", back: SHORT_BACK, tipsFrom: 900, lockLength: 400,
-    front: both([[186, 432], [176, 474], [168, 516], [162, 558]].map(([x, y]) => bead(x, y, 6, 1)).join("")),
-    frontTips: both(hair("M156 590Q126 620 140 656Q152 640 158 654Q172 640 184 652Q188 616 166 590Z")),
-    extras: tie(160, 588, "#5FC9C3", 0.8) + tie(440, 588, "#5FC9C3", 0.8),
-  },
-  { id: "half-up", label: "Half up bun", bangs: "curtain", back: bun(300, 74, 56) + hair("M300 110C140 110 134 250 142 330C146 420 112 470 130 560Q180 590 230 572H370Q420 590 470 560C488 470 454 420 458 330C466 250 460 110 300 110Z") + both(strand("M164 340Q164 450 152 544M188 450Q180 510 188 562")), tipsFrom: 470, lockLength: 460, napeLength: 540, extras: tie(300, 116, "#C3B6EE", 1.1) },
-  { id: "curly-cloud", label: "Curly cloud", bangs: "wispy", back: [[150, 210, 62], [128, 292, 62], [134, 376, 60], [176, 440, 52], [196, 138, 62], [264, 98, 62], [336, 98, 62], [404, 138, 62], [450, 210, 62], [472, 292, 62], [466, 376, 60], [424, 440, 52]].map(([x, y, r]) => circle(x, y, r, "{c}")).join("") + ellipse(300, 290, 156, 186, "{c}", NO_STROKE()) + both(strand("M120 270q18 -20 30 0t-10 26M140 370q18 -20 30 0t-10 26M190 130q18 -20 30 0t-10 26")), tipsFrom: 400, lockLength: 400, lockFlick: 6, napeLength: 470 },
-  { id: "sleek-long", label: "Sleek long", bangs: "straight", back: hair("M300 104C144 104 142 230 142 320V630H458V320C458 230 456 104 300 104Z") + both(strand("M164 340V616M190 470V616") + shine("M156 250Q160 210 176 180")), tipsFrom: 540, lockLength: 390, napeLength: 610 },
-  { id: "top-knot", label: "Top knot", bangs: "wispy", back: bun(300, 72, 66) + SHORT_BACK, tipsFrom: 900, lockLength: 460, lockFlick: 4, extras: tie(300, 124, "#F07FA8", 1.2) },
-  {
-    id: "side-braid", label: "Side braid", bangs: "swept", back: SHORT_BACK, tipsFrom: 900, lockLength: 400,
-    front: [[392, 440], [404, 484], [408, 530], [402, 576]].map(([x, y], i) => bead(x, y, -8 + i * 5, 1.25)).join(""),
-    frontTips: hair("M396 612Q360 640 372 672Q390 656 398 672Q412 654 428 668Q430 632 408 612Z"),
-    extras: tie(400, 608, "#C3B6EE", 0.9),
-  },
-];
-function NO_STROKE() {
-  return 'stroke="none"';
-}
-
-export const HAIRSTYLES: Hairstyle[] = RECIPES.map((r) => {
-  const locks = both(lock(r.lockLength, r.lockFlick));
+/** Lower edges of the painted hair, ending in soft points. */
+export const CUTS: Record<Exclude<Hairstyle["cut"], "long">, { clip: string; ends: string }> = (() => {
+  const make = (right: string, across: string, left: string) => ({ clip: `M-5 -5H505V200${right}${across}${left}L-5 200Z`, ends: `M505 200${right}M0 0${across.replace("L", "M")}${left}` });
   return {
-    id: r.id,
-    label: r.label,
-    layers: {
-      base: r.back,
-      bangs: BANGS[r.bangs],
-      streaks: locks,
-      tips: r.tipsFrom < 700 ? below(r.back, r.tipsFrom, "tb") : "",
-      underlayer: nape(r.napeLength ?? 480),
-    },
-    front: CROWN + (r.front ?? ""),
-    frontTips: below(locks, r.lockLength - 62, "tl") + (r.frontTips ?? ""),
-    extras: r.extras ?? "",
+    bob: make("L446 250C450 300 462 330 474 352C452 354 440 346 432 338C434 364 426 382 408 396C410 376 404 362 398 354C392 376 376 392 352 398C364 376 360 350 356 330", "L352 250L134 256", "C128 300 134 340 146 372C124 370 112 356 106 342C104 366 92 382 72 392C76 372 72 356 68 344C56 356 38 360 18 356C38 336 42 300 40 252"),
+    short: make("L444 240C446 270 452 290 460 306C442 308 432 300 426 292C426 316 418 332 402 344C404 324 398 312 392 304C388 322 376 336 358 342C364 322 360 300 356 284", "L352 240L134 250", "C128 276 130 300 138 322C120 318 110 306 104 294C102 314 92 328 76 336C78 318 74 306 70 296C58 306 44 308 28 304C42 288 44 264 42 240"),
+    pixie: make("L436 190C444 214 448 232 454 246C436 246 426 238 420 230C420 252 412 268 398 278C400 258 394 246 388 240C384 256 372 268 358 272C360 256 358 240 354 226", "L350 220L138 236", "C132 250 130 264 132 280C116 274 108 262 104 250C98 264 88 272 72 276C76 260 74 248 72 238C60 246 46 246 34 240C46 226 50 210 50 190"),
   };
-});
+})();
+
+const flip = (d: string) => d.replace(/([MLCQS])([^MLCQSZVH]*)/g, (_, c: string, n: string) => c + n.trim().split(/[\s,]+/).map(Number).map((v, i) => (i % 2 ? v : 490 - v)).join(" "));
+const pair = (t: Tress): Tress[] => [t, { ...t, d: flip(t.d), strands: t.strands && flip(t.strands), shine: t.shine && flip(t.shine) }];
+const ring = (x: number, y: number, r: number) => `M${x - r} ${y}C${x - r} ${y - r * 1.32} ${x + r} ${y - r * 1.32} ${x + r} ${y}C${x + r} ${y + r * 1.32} ${x - r} ${y + r * 1.32} ${x - r} ${y}Z`;
+const bun = (x: number, y: number, r: number): Tress => {
+  const p = (a: number, b: number) => `${(x + r * a).toFixed(1)} ${(y + r * b).toFixed(1)}`;
+  return { d: ring(x, y, r), strands: `M${p(-0.75, 0.45)}C${p(-0.95, -0.7)} ${p(0.55, -1.05)} ${p(0.72, -0.1)}M${p(0.7, 0.5)}C${p(0.2, 0.95)} ${p(-0.75, 0.6)} ${p(-0.5, -0.1)}M${p(0.4, 0.2)}C${p(0.3, -0.5)} ${p(-0.4, -0.4)} ${p(-0.25, 0.12)}M${p(-0.9, 0.05)}C${p(-0.7, -0.7)} ${p(0, -0.95)} ${p(0.5, -0.72)}`, shine: `M${p(-0.62, -0.3)}Q${p(-0.4, -0.7)} ${p(0.02, -0.76)}`, tips: [y + r * 0.35, y + r * 1.25] };
+};
+const plait = (points: [x: number, y: number, r: number, turn: number][], tips?: [number, number]): Tress[] =>
+  points.map(([x, y, r, turn]) => {
+    const a = (turn * Math.PI) / 180;
+    const p = (u: number, v: number) => `${(x + r * (u * Math.cos(a) - v * Math.sin(a))).toFixed(1)} ${(y + r * (u * Math.sin(a) + v * Math.cos(a))).toFixed(1)}`;
+    return { d: `M${p(0, 1)}C${p(-1.35, 0.55)} ${p(-1.3, -0.7)} ${p(-0.45, -0.85)}C${p(-0.2, -0.6)} ${p(0.2, -0.6)} ${p(0.45, -0.85)}C${p(1.3, -0.7)} ${p(1.35, 0.55)} ${p(0, 1)}Z`, strands: `M${p(0, 0.95)}C${p(0.05, 0.3)} ${p(-0.1, -0.2)} ${p(-0.3, -0.7)}M${p(-0.12, 0.8)}C${p(-0.75, 0.3)} ${p(-0.8, -0.2)} ${p(-0.6, -0.6)}M${p(0.12, 0.8)}C${p(0.75, 0.3)} ${p(0.8, -0.2)} ${p(0.6, -0.6)}`, shine: `M${p(-0.72, 0.05)}Q${p(-0.7, -0.35)} ${p(-0.5, -0.55)}`, tips };
+  });
+const tie = (x: number, y: number, colour: string, size = 0.4, turn = 0) => group(`translate(${x} ${y}) rotate(${turn}) scale(${size}) translate(-50 -50)`, icon("bow", { colour }));
+const band = (x: number, y: number, r: number, turn: number, colour: string) => group(`translate(${x} ${y}) rotate(${turn})`, `<rect x="${-r}" y="-7" width="${2 * r}" height="14" rx="7" fill="${colour}" stroke="${edge(colour)}" stroke-width="2"/><path d="M${-r + 6} -2H${r - 10}" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>`);
+const blossom = (x: number, y: number, colour: string, s = 1) => [0, 72, 144, 216, 288].map((a) => circle(x + 7.5 * s * Math.cos((a * Math.PI) / 180), y + 7.5 * s * Math.sin((a * Math.PI) / 180), 6 * s, colour, `stroke="${edge(colour)}" stroke-width="1.4"`)).join("") + circle(x, y, 4.5 * s, "#FFD66B", 'stroke="#C99632" stroke-width="1.2"');
+
+/** A soft, bumpy outline through the edge of each curl. */
+const CURLS = [[62, 118, 52], [30, 186, 50], [22, 262, 50], [44, 334, 50], [92, 386, 46], [110, 56, 52], [176, 14, 52], [250, -4, 54], [324, 14, 52], [390, 56, 52], [438, 118, 52], [466, 186, 50], [474, 262, 50], [452, 334, 50], [404, 386, 46]];
+const INNER = [[70, 230], [78, 300], [420, 230], [414, 300], [120, 110], [376, 110]];
+const cloud = (curls: number[][]) => {
+  const around = [...curls].sort((a, b) => Math.atan2(a[1] - 190, a[0] - 248) - Math.atan2(b[1] - 190, b[0] - 248));
+  // Start just past the gap at the neck, so the outline closes behind the shoulders.
+  const gap = around.findIndex(([x, y]) => y > 380 && x < 248);
+  const ring = [...around.slice(gap), ...around.slice(0, gap)];
+  const joint = (i: number) => {
+    const [a, b] = [ring[i], ring[i + 1]];
+    const [mx, my] = [(a[0] + b[0]) / 2 - 248, (a[1] + b[1]) / 2 - 190];
+    const k = 1 + 24 / Math.hypot(mx, my);
+    return `${(248 + mx * k).toFixed(1)} ${(190 + my * k).toFixed(1)}`;
+  };
+  return `M160 420L${ring[0][0]} ${ring[0][1] + 44}${ring.map(([, , r], i) => (i < ring.length - 1 ? `A${r} ${r} 0 0 1 ${joint(i)}` : `A${r} ${r} 0 0 1 ${ring[i][0]} ${ring[i][1] + 44}`)).join("")}L340 420Z`;
+};
+const curl = (x: number, y: number, r: number) => `M${x - r} ${y + r * 0.4}C${x - r * 1.1} ${y - r} ${x + r} ${y - r * 1.1} ${x + r * 0.8} ${y + r * 0.1}C${x + r * 0.6} ${y + r * 0.8} ${x - r * 0.4} ${y + r * 0.7} ${x - r * 0.35} ${y + r * 0.05}C${x - r * 0.3} ${y - r * 0.4} ${x + r * 0.3} ${y - r * 0.35} ${x + r * 0.25} ${y + r * 0.1}`;
+
+const WAVY_BACK: Tress = {
+  d: "M240 20C80 20 34 130 44 230C50 300 14 330 22 392C28 430 6 458 24 496C36 528 80 534 108 516L380 516C410 534 454 528 466 496C484 458 462 430 468 392C476 330 440 300 446 230C456 130 400 20 240 20Z",
+  strands: "M56 250C70 320 34 360 46 420S30 480 50 510M84 280C96 350 62 400 76 460T72 516M434 250C420 320 456 360 444 420S460 480 440 510M406 280C394 350 428 400 414 460T418 516",
+  tips: [330, 440],
+};
+const STYLES: Hairstyle[] = [
+  { id: "long-waves", label: "Long waves", cut: "long", back: [], front: [], extras: "" },
+  { id: "space-buns", label: "Space buns", cut: "short", back: [bun(96, 44, 56), bun(394, 40, 56)], front: [], extras: tie(128, 84, "#F28BB8", 0.4, -30) + tie(362, 78, "#F28BB8", 0.4, 30) },
+  {
+    id: "twin-tails", label: "Twin tails", cut: "short", front: [], extras: tie(62, 176, "#F28BB8", 0.46, -20) + tie(432, 170, "#F28BB8", 0.46, 20),
+    back: pair({ d: "M96 128C40 116 -8 172 2 250C8 312 -20 352 0 412C10 452 -8 484 14 520C34 508 40 490 42 476C50 506 70 520 92 522C86 500 92 482 98 468C108 480 122 484 136 480C112 440 118 392 112 340C108 270 128 200 96 128Z", strands: "M88 150C40 190 34 250 40 312S20 420 34 500M100 180C62 230 66 300 68 360S62 450 82 512M60 150C16 190 14 250 20 300", shine: "M30 190Q14 222 20 262", tips: [350, 450] }),
+  },
+  { id: "layered-bob", label: "Bob", cut: "bob", back: [], front: [], extras: "" },
+  {
+    id: "braided-crown", label: "Braided crown", cut: "long", back: [], front: [], extras: blossom(96, 96, "#FFFFFF", 1.1) + blossom(164, 42, "#FFC4DC", 1.2) + blossom(248, 24, "#FFFFFF", 1.2) + blossom(334, 42, "#FFC4DC", 1.2) + blossom(400, 96, "#FFFFFF", 1.1),
+    over: plait([[82, 124, 25, 28], [108, 86, 26, 42], [142, 56, 26, 58], [184, 36, 26, 74], [228, 27, 26, 86], [274, 27, 26, 96], [318, 38, 26, 110], [358, 60, 26, 124], [390, 90, 26, 140], [412, 128, 25, 154]]),
+  },
+  {
+    id: "high-ponytail", label: "High ponytail", cut: "short", front: [], extras: "", extrasBack: band(322, 34, 26, 38, "#F28BB8"),
+    back: [{ d: "M300 40C320 -10 420 -14 468 60C512 130 470 200 488 280C500 340 474 396 492 452C470 446 458 432 452 416C448 452 424 474 394 480C408 440 396 400 404 350C416 280 408 210 392 150C376 92 340 66 300 40Z", strands: "M330 34C420 30 452 100 446 190S462 330 456 410M360 46C424 80 430 160 424 240S440 360 422 460M400 20C470 60 480 130 470 200", shine: "M376 16Q432 22 460 74", tips: [290, 400] }],
+  },
+  {
+    id: "side-swept", label: "Side swept", cut: "short", back: [], extras: tie(98, 366, "#8FE3DC", 0.4, -10),
+    front: [{ d: "M60 262C30 300 40 344 66 372C40 402 36 450 60 484C70 502 66 516 58 527C90 524 106 512 114 498C122 512 136 520 152 520C142 490 158 462 152 424C148 396 132 380 118 366C142 340 146 300 128 262Z", strands: "M76 280C60 320 76 350 92 372C70 410 74 460 88 510M104 276C108 320 104 344 98 366C122 400 124 440 122 500M90 300C84 330 90 350 96 362", shine: "M62 410Q56 440 66 466", tips: [390, 480] }],
+  },
+  { id: "pixie", label: "Pixie", cut: "pixie", back: [], front: [], extras: "" },
+  { id: "low-braids", label: "Two braids", cut: "short", back: [], extras: tie(66, 492, "#8FE3DC", 0.34) + tie(424, 492, "#8FE3DC", 0.34), front: [...plait([[84, 334, 28, 6], [78, 370, 28, 5], [73, 406, 27, 4], [69, 442, 25, 3], [66, 474, 22, 0]], [400, 480]), ...plait([[406, 334, 28, -6], [412, 370, 28, -5], [417, 406, 27, -4], [421, 442, 25, -3], [424, 474, 22, 0]], [400, 480]), ...pair({ d: "M56 498C44 510 46 522 54 530C60 524 64 522 68 530C76 524 84 520 84 510C82 502 78 498 74 496Z", tips: [490, 500] })] },
+  { id: "half-up", label: "Half up bun", cut: "long", back: [bun(256, 6, 54)], front: [], extras: tie(256, 38, "#F28BB8", 0.46) },
+  {
+    id: "curly-cloud", label: "Curly cloud", cut: "short", front: [], extras: "",
+    back: [{ d: cloud(CURLS), strands: CURLS.map(([x, y, r]) => curl(x, y, r * 0.62)).join("") + INNER.map(([x, y]) => curl(x, y, 26)).join(""), shine: "M60 92Q74 66 98 54M182 -18Q210 -32 238 -24M352 8Q378 16 394 36", tips: [270, 400] }],
+  },
+  { id: "sleek-long", label: "Sleek long", cut: "short", front: [], extras: "", back: [{ d: "M240 20C100 20 48 110 50 220C52 330 40 430 34 516C80 528 120 522 150 512H342C372 522 414 528 458 516C450 430 440 330 440 220C440 110 380 20 240 20Z", strands: "M66 240C68 340 58 430 54 512M92 260C94 350 86 440 84 516M120 300C120 380 116 450 114 512M424 240C422 340 432 430 436 512M398 260C396 350 404 440 406 516M370 300C370 380 374 450 376 512", shine: "M60 330Q58 400 52 450", tips: [360, 480] }] },
+  { id: "top-knot", label: "Top knot", cut: "short", back: [bun(256, -6, 62)], front: [], extras: tie(256, 40, "#8FE3DC", 0.5) },
+  { id: "side-braid", label: "Side braid", cut: "short", back: [], extras: tie(424, 494, "#C3B6EE", 0.38), front: [...plait([[402, 326, 33, -8], [410, 368, 33, -7], [417, 410, 31, -5], [422, 448, 28, -2], [424, 480, 24, 0]], [400, 480]), { d: "M412 500C400 514 404 524 412 530C418 524 424 522 428 530C438 524 446 518 444 508C440 500 434 498 430 496Z", tips: [490, 500] }] },
+  { id: "mermaid", label: "Mermaid", cut: "long", back: [WAVY_BACK], front: [], extras: group("translate(108 108) rotate(-30) scale(.42) translate(-50 -50)", icon("shell")) + circle(140, 88, 6, "#FFF8EE", 'stroke="#C9B7D6" stroke-width="1.5"') + circle(88, 140, 6, "#FFF8EE", 'stroke="#C9B7D6" stroke-width="1.5"') },
+];
+export const HAIRSTYLES = STYLES;
 export const hairstyleById = (id: string) => HAIRSTYLES.find((s) => s.id === id) ?? HAIRSTYLES[0];
-export const HAIR_OUTLINE = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;

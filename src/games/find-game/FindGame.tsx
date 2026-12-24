@@ -1,11 +1,13 @@
 import { memo, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { INK, twinklePath } from "../../shared/art/svg";
+import { designUrl } from "../../shared/art/design";
+import { twinklePath } from "../../shared/art/svg";
 import { playSfx } from "../../shared/audio/audio";
 import { newSeed } from "../../shared/random";
 import { readLocal, writeLocal } from "../../shared/storage/storage";
 import type { GameProps } from "../../shared/types";
 import { Art } from "../../shared/ui/Art";
-import { ChunkyButton, HomeButton, UiIcon } from "../../shared/ui/Buttons";
+import { ChunkyButton, UiIcon } from "../../shared/ui/Buttons";
+import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
 import { WinPanel } from "../../shared/ui/RoundEnd";
 import { backgroundArt, SCENE_BOX } from "./backgrounds";
 import { itemArt } from "./items";
@@ -37,6 +39,7 @@ export default function FindGame(props: GameProps) {
 }
 
 function Scene({ scene, goHome, exit, complete }: GameProps & { scene: FindScene }) {
+  const size = useStageSize();
   const [state, setState] = useState(() => load(scene));
   // Opening a finished scene offers the same picture again, or a scrambled one.
   const [asking, setAsking] = useState(state.completed);
@@ -104,23 +107,25 @@ function Scene({ scene, goHome, exit, complete }: GameProps & { scene: FindScene
   const back = useMemo(() => backgroundArt(scene.background), [scene]);
   const bonus = state.stage === 2;
   return (
-    <main className="screen finding">
-      <div className="find-scene" data-testid="scene" onPointerDown={tap}>
-        <svg ref={svg} viewBox={SCENE_BOX} role="img" aria-label={`${scene.theme} picture`}>
+    <Stage size={size} className="finding see-through" behind={
+      <div className="find-scene" data-testid="scene" onPointerDown={tap} style={{ height: `calc(50% + ${(658 - 432) * size.scale}px)` }}>
+        <svg ref={svg} viewBox={SCENE_BOX} preserveAspectRatio="xMidYMax meet" role="img" aria-label={`${scene.theme} picture`}>
           <Backdrop markup={back} />
           {state.objects.map((o) => <Thing key={o.instanceId} object={o} scene={scene} />)}
           {puffs.map((p) => (p.hit ? <Burst key={p.id} x={p.x} y={p.y} /> : <circle key={p.id} className="miss" cx={p.x} cy={p.y} r="22" />))}
           {hint && <Burst x={hint.x} y={hint.y} hint />}
         </svg>
       </div>
-      <div className="find-home"><HomeButton onClick={goHome} /></div>
+    }>
+      <PictureButton label="Home" art="home-find" x={18} y={14} w={165} h={164} onClick={goHome} />
       <footer className="find-tray" aria-label="Things to find">
         {state.stage1Targets.map((t) => <Counter key={t.itemId} target={t} found={bonus ? t.count : foundCount(state, t.itemId)} />)}
         <div className={`bonus ${bonus ? "open" : ""}`} aria-label={bonus ? "Bonus" : "Bonus, find everything else first"}>
-          <b>+2</b>
-          {bonus ? state.bonusTargets.map((t) => <Counter key={t.itemId} target={t} found={foundCount(state, t.itemId)} />) : <><Mystery /><Mystery /></>}
+          {bonus ? state.bonusTargets.map((t) => <Counter key={t.itemId} target={t} found={foundCount(state, t.itemId)} />) : <img src={designUrl("f-bonus")} alt="+2" draggable={false} />}
         </div>
-        {state.timesCompleted > 0 && <ChunkyButton label="Scramble" icon="shuffle" colour="var(--star)" onClick={() => start(newSeed())} />}
+        <div className="scramble">
+          <button type="button" aria-label="Scramble" disabled={!state.timesCompleted} onClick={() => { playSfx("swish"); start(newSeed()); }}><img src={designUrl("f-scramble")} alt="" draggable={false} /></button>
+        </div>
       </footer>
       {asking && (
         <div className="overlay">
@@ -135,8 +140,8 @@ function Scene({ scene, goHome, exit, complete }: GameProps & { scene: FindScene
           </div>
         </div>
       )}
-      {won && <WinPanel stars={hints.current <= 1 ? 3 : 2} title="You found them!" friend="cat" onDone={exit} />}
-    </main>
+      {won && <WinPanel stars={hints.current <= 1 ? 3 : 2} title="You found them!" friend="u-blue" onDone={exit} />}
+    </Stage>
   );
 }
 
@@ -159,7 +164,7 @@ function Burst({ x, y, hint }: { x: number; y: number; hint?: boolean }) {
       <g className={hint ? "burst hint" : "burst"}>
         {Array.from({ length: hint ? 5 : 8 }, (_, i, n = hint ? 5 : 8) => {
           const turn = (i / n) * Math.PI * 2;
-          return <path key={i} d={twinklePath(Math.cos(turn) * 32, Math.sin(turn) * 32, i % 2 ? 11 : 16)} fill={i % 2 ? "#FFFFFF" : "#FFD66B"} stroke={INK} strokeWidth="2" />;
+          return <path key={i} d={twinklePath(Math.cos(turn) * 32, Math.sin(turn) * 32, i % 2 ? 11 : 16)} fill={i % 2 ? "#FFFFFF" : "#FFD66B"} stroke="#E0A93B" strokeWidth="1.2" />;
         })}
       </g>
     </g>
@@ -176,4 +181,3 @@ function Counter({ target, found }: { target: FindTarget; found: number }) {
     </div>
   );
 }
-const Mystery = () => <span className="mystery">?</span>;

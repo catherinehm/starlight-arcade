@@ -7,14 +7,15 @@ const zone = (page: Page, name: string) => page.locator(`[data-testid=character]
 const start = async (page: Page) => {
   await page.goto("");
   await button(page, "Hair & Makeup").tap();
-  await button(page, "Mika").tap();
+  await button(page, "Face Mika").tap();
 };
 
 test("choose a face, a hairstyle and colour one section only", async ({ page }) => {
   await page.goto("");
   await button(page, "Hair & Makeup").tap();
-  await expect(page.locator(".face-choice button")).toHaveCount(6);
-  await button(page, "Mika").tap();
+  await expect(page.locator(".face-chip")).toHaveCount(6);
+  await button(page, "Face Mika").tap();
+  await button(page, "Hair Style").tap();
   for (const style of ["Space buns", "Twin tails", "Bob", "Long waves", "Braided crown", "High ponytail"]) await expect(button(page, style)).toBeAttached();
   await button(page, "Braided crown").tap();
   await button(page, "Hair Colour").tap();
@@ -57,6 +58,7 @@ test("eyes, cheeks and lips each change, then undo and erase", async ({ page }) 
 
 test("the showcase saves to the Lookbook, which survives reopening", async ({ page }) => {
   await start(page);
+  await button(page, "Hair Style").tap();
   await button(page, "Pixie").tap();
   await button(page, "Showcase").tap();
   await expect(page.getByRole("dialog", { name: "Style Showcase" })).toBeVisible();
@@ -65,6 +67,7 @@ test("the showcase saves to the Lookbook, which survives reopening", async ({ pa
   await button(page, "Lookbook").tap();
   await button(page, "Look 1").tap();
   await button(page, "Edit").tap();
+  await button(page, "Hair Style").tap();
   await expect(button(page, "Pixie")).toHaveAttribute("aria-pressed", "true");
   await button(page, "Home").tap();
   await expect(page.locator(".tile")).toHaveCount(7);

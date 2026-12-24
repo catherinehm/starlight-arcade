@@ -1,63 +1,85 @@
-import { icon, type IconName, svgDataUrl, svgDoc } from "../../shared/art/icons";
-import { pegasus } from "../../shared/art/pegasus";
-import { circle, ellipse, group, INK, path, rect, starPath, twinklePath } from "../../shared/art/svg";
-import { PILLAR_WIDTH } from "./obstacles";
+import { designUrl } from "../../shared/art/design";
+import { svgDataUrl, svgDoc } from "../../shared/art/icons";
+import { UI_ICONS } from "../../shared/art/uiIcons";
+import { twinklePath, path, ellipse, circle, line } from "../../shared/art/svg";
 
-/** An SVG drawn once at the size it is needed, so the game loop only copies pixels. */
-async function sprite(body: string, viewBox: string, w: number, h: number, scale: number): Promise<HTMLCanvasElement> {
-  const image = new Image();
-  image.src = svgDataUrl(svgDoc(body, viewBox, `width="${Math.ceil(w * scale)}" height="${Math.ceil(h * scale)}"`));
-  await image.decode().catch(() => new Promise((resolve) => (image.complete ? resolve(null) : (image.onload = resolve))));
+type Paint = (c: CanvasRenderingContext2D) => void;
+/** A picture made once at the size it is needed, so the game loop only copies pixels. */
+function sheet(w: number, h: number, scale: number, paint: Paint): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(w * scale);
   canvas.height = Math.ceil(h * scale);
-  canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const c = canvas.getContext("2d")!;
+  c.scale(scale, scale);
+  c.imageSmoothingQuality = "high";
+  paint(c);
   return canvas;
 }
-const g = (body: string, w = 4) => `<g stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round">${body}</g>`;
+async function load(src: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = src;
+  await image.decode().catch(() => new Promise((resolve) => (image.complete ? resolve(null) : (image.onload = resolve))));
+  return image;
+}
+const drawn = (body: string, viewBox: string, w: number, h: number) => load(svgDataUrl(svgDoc(body, viewBox, `width="${w * 2}" height="${h * 2}"`)));
 
-const pillar = (a: string, b: string, c: string) =>
-  g(path("M12 700V60L30 14L46 40L62 4L88 56V700Z", a) + path("M46 40L62 4L88 56V700H58V80Z", b) + path("M12 700V60L30 14L36 70V700Z", c)) + [120, 220, 330, 450, 570].map((y, i) => path(twinklePath(i % 2 ? 70 : 24, y, 9), "#fff", 'opacity=".9"')).join("");
-const ISLAND = g(path("M10 52Q8 40 30 38H160Q184 40 180 52Q168 92 134 112Q112 152 92 164Q74 148 58 112Q20 92 10 52Z", "#C99B73") + path("M10 52Q4 30 34 28H156Q188 30 180 54Q166 70 152 56Q138 74 122 58Q106 76 90 58Q74 74 60 58Q44 72 32 58Q18 68 10 52Z", "#7ED6A5")) + group("translate(24 -12) scale(.46)", icon("tulip")) + group("translate(112 -14) scale(.48)", icon("mushroom")) + group("translate(72 -6) scale(.38)", icon("flower"));
-const FRIENDS = g(path("M10 150Q0 120 40 118H380Q424 120 410 150Q380 210 300 226Q210 250 120 226Q40 210 10 150Z", "#C99B73") + path("M10 150Q-6 110 44 106H376Q428 108 410 152Q380 176 350 154Q318 180 286 156Q252 182 218 156Q184 182 152 156Q120 180 86 156Q46 176 10 150Z", "#7ED6A5")) + group("translate(110 -40) scale(2)", icon("rainbow")) + ([["bunny", 24], ["unicorn", 112], ["cat", 208], ["bear", 300]] as [IconName, number][]).map(([n, x], i) => group(`translate(${x} ${34 + (i % 2) * 8}) scale(.94)`, icon(n, { mood: "joy", ...(n === "unicorn" && { colour: "#F07FA8" }) }))).join("");
-/** Half of a ring, so the unicorn can fly between the back and the front. */
+/** Half of a glowing gold ring, so the unicorn can fly between the back and the front. */
 const ring = (front: boolean) => {
   const d = front ? "M30 8A22 92 0 0 1 30 192" : "M30 8A22 92 0 0 0 30 192";
-  return `<g fill="none" stroke-linecap="round"><path d="${d}" stroke="${INK}" stroke-width="18"/><path d="${d}" stroke="${front ? "#FFD66B" : "#EDB944"}" stroke-width="11"/></g>` + [[30, 8], [30, 192], ...(front ? [[51, 70], [51, 130]] : [[9, 70], [9, 130]])].map(([x, y]) => path(twinklePath(x, y, 8), "#fff", `stroke="${INK}" stroke-width="1.5"`)).join("");
+  return `<g fill="none" stroke-linecap="round"><path d="${d}" stroke="#FFD76A" stroke-width="26" opacity=".22"/><path d="${d}" stroke="#FFC94F" stroke-width="15" opacity=".5"/><path d="${d}" stroke="${front ? "#FFDf7E" : "#F3BE52"}" stroke-width="9"/><path d="${d}" stroke="#FFFBE0" stroke-width="3.5"/></g>` + [[30, 8, 9], [30, 192, 9], ...(front ? [[51, 70, 7], [51, 130, 9], [60, 100, 5]] : [[9, 70, 9], [9, 130, 7], [0, 96, 5]])].map(([x, y, r]) => path(twinklePath(x, y, r), "#fff")).join("");
 };
+/** A bank of soft clouds that repeats sideways. */
+export const BANK_WIDTH = 900;
+function bank(light: string, shade: string, seed: number): string {
+  const puffs = Array.from({ length: 12 }, (_, i) => ({ x: i * 75 + ((i * 37 * seed) % 30), y: 96 + ((i * 53 * seed) % 60), r: 62 + ((i * 29 * seed) % 38) }));
+  const all = puffs.flatMap((p) => [p, { ...p, x: p.x - BANK_WIDTH }, { ...p, x: p.x + BANK_WIDTH }]);
+  return `<radialGradient id="p" cx=".42" cy=".22" r=".8"><stop stop-color="${light}"/><stop offset="1" stop-color="${shade}"/></radialGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${shade}" stop-opacity="0"/><stop offset=".5" stop-color="${shade}"/></linearGradient>${all.sort((a, b) => a.y - b.y).map((p) => circle(p.x, p.y, p.r, "url(#p)")).join("")}<rect y="120" width="${BANK_WIDTH}" height="180" fill="url(#b)"/>`;
+}
 
 export interface Theme {
   sky: [string, string, string];
-  hills: [string, string];
-  far: IconName;
-  farColour?: string;
+  banks: [[string, string], [string, string]];
   night: boolean;
-  crystal: [string, string, string];
 }
 export const THEMES: Theme[] = [
-  { sky: ["#9FD3F2", "#C9ECF7", "#E6FAF3"], hills: ["#A9E8C5", "#7ED6A5"], far: "cloud", night: false, crystal: ["#8FE3DC", "#5FC9C3", "#C9F5F0"] },
-  { sky: ["#9C86D9", "#F6B8CC", "#FFE3B8"], hills: ["#C99BD6", "#9C86D9"], far: "cloud", farColour: "#FFE9F0", night: false, crystal: ["#C3B6EE", "#9C86D9", "#E9E2FC"] },
-  { sky: ["#2B2A63", "#54489A", "#9C86D9"], hills: ["#4A4390", "#363273"], far: "star", night: true, crystal: ["#F6B8CC", "#F07FA8", "#FDE0EA"] },
+  { sky: ["#3F97AE", "#5CC5C8", "#9AE6D9"], banks: [["#E9E2FB", "#B3B9EC"], ["#FFFFFF", "#C9B9F0"]], night: false },
+  { sky: ["#7C62BE", "#E59AC4", "#FFDDB6"], banks: [["#FFD9E6", "#D09AD0"], ["#FFF1EC", "#E6AFD4"]], night: false },
+  { sky: ["#25295F", "#4F4A9E", "#9A83D6"], banks: [["#8E86D6", "#5A529F"], ["#C2B4F2", "#7568BC"]], night: true },
 ];
-const COATS = [{}, { mane: "#F07FA8", mane2: "#FFD66B", wing: "#8FE3DC" }, { mane: "#5FC9C3", mane2: "#F6B8CC", wing: "#FFD66B" }];
+const LOOKS = ["", "-b", "-c"];
 
 export async function loadSprites(level: number, gap: number, scale: number) {
   const theme = THEMES[level - 1];
-  const make = (body: string, box: string, w: number, h: number) => sprite(body, box, w, h, scale);
-  const flaps = [1, 0.62, 0.3, -0.45];
-  const [cloud, island, balloon, pillarArt, ringBack, ringFront, star, friends, far, archTop, ...unicorn] = await Promise.all([
-    make(icon("cloud", { mood: "sleepy", colour: theme.night ? "#C3B6EE" : "#FFFFFF" }), "-2 20 104 64", 200, 123),
-    make(ISLAND, "-4 -18 196 188", 190, 182),
-    make(icon("balloon", { colour: ["#F07FA8", "#FFB26B", "#8FE3DC"][level - 1] }), "0 0 100 102", 120, 122),
-    make(pillar(...theme.crystal), "8 0 84 700", PILLAR_WIDTH, 700),
-    make(ring(false), "-6 -6 72 212", 60 * (gap / 184), gap * (212 / 184)),
-    make(ring(true), "-6 -6 72 212", 60 * (gap / 184), gap * (212 / 184)),
-    make(`<g stroke="${INK}" stroke-width="5" stroke-linejoin="round">${path(starPath(50, 54, 44), "#FFD66B")}</g>${ellipse(36, 44, 5, 9, "#fff", 'transform="rotate(25 36 44)" opacity=".8"')}`, "0 0 100 104", 46, 48),
-    make(FRIENDS, "-6 -46 432 292", 432, 292),
-    make(theme.far === "star" ? path(twinklePath(50, 50, 46), "#FFF3C4") : path("M24 78C4 78 4 50 24 50C22 26 52 20 60 38C78 30 90 46 82 56C98 60 94 78 78 78Z", theme.farColour ?? "#fff", `opacity=".75"`), "-2 14 104 72", 150, 104),
-    make(g(rect(6, 6, 148, 34, 16, theme.crystal[0]) + [30, 80, 130].map((x) => circle(x, 23, 8, "#FFD66B")).join("")), "0 0 160 46", 128, 37),
-    ...flaps.map((flap) => make(pegasus(COATS[level - 1], flap), "-6 -30 212 230", 150, 163)),
+  const art = (name: string) => load(designUrl(name));
+  const sleepy = line("M-15 0Q-10 5 -5 0M9 0Q14 5 19 0M0 7Q3 10 6 7", "#6B5A92", 2.6, 'stroke-linecap="round"') + ellipse(-19, 8, 5, 3, "#F7A9C4") + ellipse(23, 8, 5, 3, "#F7A9C4");
+  const [cloudArt, faceArt, isle, balloons, crystal, crystalTall, arch, friendsArt, body, wing, starArt, backArt, frontArt, bankFar, bankNear, twinkle] = await Promise.all([
+    art("f-cloud"), drawn(sleepy, "-30 -8 60 24", 80, 32), art("f-isle"), art("f-balloons"), art("f-crystal"), art("f-crystal2"), art("f-arch"), art("f-friends"), art(`f-body${LOOKS[level - 1]}`), art(`f-wing${LOOKS[level - 1]}`),
+    drawn(UI_ICONS.star, "0 0 100 104", 46, 48), drawn(ring(false), "-14 -6 88 212", 88, 212), drawn(ring(true), "-14 -6 88 212", 88, 212),
+    drawn(bank(...theme.banks[0], 1), `0 0 ${BANK_WIDTH} 300`, BANK_WIDTH, 300), drawn(bank(...theme.banks[1], 2), `0 0 ${BANK_WIDTH} 300`, BANK_WIDTH, 300), drawn(path(twinklePath(20, 20, 19), "#fff"), "0 0 40 40", 40, 40),
   ]);
-  return { theme, cloud, island, balloon, pillar: pillarArt, ringBack, ringFront, star, friends, far, archTop, unicorn };
+  const make = (w: number, h: number, paint: Paint) => sheet(w, h, scale, paint);
+  const plain = (image: HTMLImageElement, w: number, h: number) => make(w, h, (c) => c.drawImage(image, 0, 0, w, h));
+  const [rw, rh] = [88 * (gap / 184), 212 * (gap / 184)];
+  // The wing turns about the shoulder of the painted unicorn.
+  const flaps = [8, -12, -32, -52].map((turn) =>
+    make(190, 170, (c) => {
+      const k = 190 / 304;
+      c.scale(k, k);
+      c.translate(0, 28);
+      c.drawImage(body, 0, 0, 304, 234);
+      c.translate(166, 132);
+      c.rotate((turn * Math.PI) / 180);
+      c.drawImage(wing, -166, -132, 304, 234);
+    }),
+  );
+  return {
+    theme,
+    cloud: make(210, 112, (c) => { c.drawImage(cloudArt, 0, 0, 210, 110); c.drawImage(faceArt, 66, 50, 80, 32); }),
+    far: plain(cloudArt, 160, 84), island: plain(isle, 200, 178), balloon: plain(balloons, 136, 116),
+    crystal: plain(crystal, 112, 183), crystalTall: plain(crystalTall, 102, 183), arch: plain(arch, 170, 196),
+    ringBack: plain(backArt, rw, rh), ringFront: plain(frontArt, rw, rh), ringSize: [rw, rh] as const,
+    star: plain(starArt, 46, 48), friends: plain(friendsArt, 340, 291), twinkle: plain(twinkle, 40, 40),
+    banks: [plain(bankFar, BANK_WIDTH, 300), plain(bankNear, BANK_WIDTH, 300)], unicorn: flaps,
+  };
 }
 export type Sprites = Awaited<ReturnType<typeof loadSprites>>;

@@ -1,47 +1,68 @@
+.hand-view {
+  overflow: hidden;
+  touch-action: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
 .hand-zoom {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
   transition: transform 0.35s ease-out;
 }
-.nail-picker {
-  display: flex;
-  gap: 8px;
-  margin-left: 8px;
+.hand-zoom > * {
+  position: absolute;
 }
-.nail-chip {
-  width: 66px;
-  height: 72px;
-  padding: 3px;
-  border: 4px solid var(--ink);
-  border-radius: 20px;
-  background: rgb(255 248 238 / 0.8);
+.hand-zoom > svg {
+  inset: 0;
 }
-.nail-chip svg {
-  width: 100%;
-  height: 100%;
-}
-.nail-chip[aria-pressed="true"] {
-  background: var(--star);
+.hand-zoom > img {
+  width: 1152px;
+  height: 864px;
 }
 .nail-glow {
   fill: none;
-  stroke: var(--star);
-  stroke-width: 20;
+  stroke: #fffdf0;
+  stroke-width: 11;
   stroke-linejoin: round;
+  opacity: 0.85;
   animation: glow 1.4s ease-in-out infinite alternate;
 }
 @keyframes glow {
-  from { stroke-width: 14; }
+  from { stroke-width: 6; }
 }
-.options.tall .option {
-  aspect-ratio: 0.72;
+.bottles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  row-gap: 5px;
+}
+.bottles .swatch {
+  height: 82px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+}
+.bottles svg {
+  height: 78px;
+  filter: drop-shadow(0 3px 2px rgb(20 90 100 / 0.25));
+  transition: transform 0.12s;
+}
+.bottles .swatch[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 0 0 3px #b78ae2;
+}
+.bottles .swatch:active svg {
+  transform: scale(1.12);
 }
 .slot {
-  width: 64px;
-  height: 64px;
-  border: 4px solid var(--ink);
+  width: 66px;
+  height: 66px;
+  border: 5px solid #fffdf6;
   border-radius: 20px;
+  box-shadow: 0 3px 6px rgb(20 90 100 / 0.25);
 }
 .slot[aria-pressed="true"] {
-  outline: 5px solid var(--purple);
+  outline: 5px solid #a07fd6;
 }
 .sticker {
   pointer-events: none;
@@ -51,10 +72,16 @@
   cursor: grab;
 }
 .sticker-ring {
-  fill: rgb(255 255 255 / 0.35);
-  stroke: var(--purple);
+  fill: rgb(255 255 255 / 0.3);
+  stroke: #a07fd6;
   stroke-width: 2.5;
   stroke-dasharray: 6 4;
+}
+.sticker-tools {
+  left: 306px;
+  top: 604px;
+  display: flex;
+  gap: 8px;
 }
 .filing {
   pointer-events: none;

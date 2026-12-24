@@ -50,6 +50,8 @@ export interface LevelCard {
   art: string;
   /** Picture fills the card, for landscape scenes. */
   wide?: boolean;
+  /** A piece of the approved artwork to show instead of `art`. */
+  picture?: string;
 }
 
 export interface LandingConfig {

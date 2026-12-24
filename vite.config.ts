@@ -11,7 +11,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icons/*.png"],
-      workbox: { globPatterns: ["**/*.{js,css,html,png,jpg,svg,woff2,json}"], maximumFileSizeToCacheInBytes: 6_000_000 },
+      workbox: { globPatterns: ["**/*.{js,css,html,png,jpg,webp,svg,woff2,json}"], maximumFileSizeToCacheInBytes: 6_000_000 },
       manifest: {
         name: APP_NAME,
         short_name: APP_NAME,
