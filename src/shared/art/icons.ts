@@ -117,7 +117,7 @@ const DEFS = {
   shell: [B, (k) => p("M50 88L38 92L34 82C2 66 8 34 24 34C26 14 44 12 50 18C56 12 74 14 76 34C92 34 98 66 66 82L62 92Z", k) + l("M50 86V22M46 86L26 38M54 86L74 38M40 84L14 54M60 84L86 54", darken(k), 3)],
   starfish: [ORG, (k, m) => p("M50 6Q58 6 62 32Q92 30 94 40Q94 48 72 58Q84 86 76 92Q68 96 50 74Q32 96 24 92Q16 86 28 58Q6 48 6 40Q8 30 38 32Q42 6 50 6Z", k) + face(50, 50, 0.85, m)],
   fish: [T, (k, m) => p("M66 50L94 26Q88 50 94 74Z", darken(k)) + p("M40 22Q52 6 62 28Z", darken(k)) + e(42, 50, 36, 28, k) + l("M58 34Q50 50 58 66", darken(k), 3) + face(30, 48, 0.85, m)],
-  pearl: ["#FFFFFF", (k) => p("M6 56Q50 100 94 56Z", V) + p("M6 50C10 6 90 6 94 50Q72 40 50 50Q28 40 6 50Z", lighten(V, 0.2)) + c(50, 56, 16, k) + shine(45, 51, 0.5)],
+  pearl: [V, (k) => p("M50 52L8 36Q4 14 22 14Q30 2 42 10Q50 2 58 10Q70 2 78 14Q96 14 92 36Z", lighten(k, 0.25)) + l("M34 44L24 18M50 46V14M66 44L76 18", darken(k), 3) + p("M8 58Q50 44 92 58Q92 90 50 92Q8 90 8 58Z", k) + l("M22 76Q50 90 78 76", darken(k), 3) + c(50, 52, 13, "#FFFFFF") + shine(46, 48, 0.5)],
 } satisfies Record<string, [string, Draw]>;
 
 export type IconName = keyof typeof DEFS;

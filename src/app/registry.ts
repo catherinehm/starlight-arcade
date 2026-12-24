@@ -39,6 +39,12 @@ export const GAMES: GameDef[] = [
     },
   },
   { id: "maths", title: "Maths", colour: "#C3B6EE", tileArt: TILE_ART.maths, component: lazy(() => import("../games/maths/MathsGame")) },
-  { id: "find-game", title: "Find Game", colour: "#8FE3DC", tileArt: TILE_ART["find-game"] },
+  { id: "find-game", title: "Find Game", colour: "#8FE3DC", tileArt: TILE_ART["find-game"],
+    component: lazy(() => import("../games/find-game/FindGame")),
+    landing: async () => {
+      const { SCENES, sceneThumb } = await import("../games/find-game/scenes");
+      return { sequential: false, levels: SCENES.map((s) => ({ id: s.id, label: s.theme, art: sceneThumb(s), wide: true })) };
+    },
+  },
 ];
 export const gameById = (id: string) => GAMES.find((game) => game.id === id);
