@@ -27,7 +27,9 @@ test("levels unlock in order, and holding Up or Down moves the unicorn", async (
 
 test("reaching the end brings the friends, a celebration and the next level", async ({ page }) => {
   // The whole flight is played, but its frames follow each other without waiting for the screen.
+  // The sky is not painted here: test computers have no graphics chip, and the other tests draw it.
   await page.addInitScript(() => {
+    CanvasRenderingContext2D.prototype.drawImage = () => undefined;
     let now = 0;
     const { port1, port2 } = new MessageChannel();
     let queue: FrameRequestCallback[] = [];
