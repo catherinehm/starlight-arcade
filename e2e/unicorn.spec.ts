@@ -40,7 +40,7 @@ test("reaching the end brings the friends, a celebration and the next level", as
       for (let i = 0; i < 12; i++) {
         const ready = queue;
         queue = [];
-        now += 33;
+        now += 99;
         ready.forEach((run) => run(now));
       }
       waiting = false;
@@ -57,4 +57,15 @@ test("reaching the end brings the friends, a celebration and the next level", as
   // It goes back to the levels by itself.
   await expect(page.getByRole("button", { name: /^Level 1.*finished, play again/ })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("button", { name: /^Level 2/ })).toBeEnabled();
+});
+
+test("a slow iPad still flies at the proper speed", async ({ page }) => {
+  // About eight pictures a second.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (run) => window.setTimeout(() => run(performance.now()), 120);
+  });
+  await page.goto("#/unicorn-flying/1");
+  await expect(page.getByTestId("sky")).toHaveAttribute("data-y", /\d/);
+  const start = await height(page);
+  expect(await hold(page, "Up", 700)).toBeLessThan(start - 80);
 });
