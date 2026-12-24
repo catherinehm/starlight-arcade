@@ -104,3 +104,19 @@
 .painting-view img { display: block; height: min(66vh, 60vw); border-radius: 16px; }
 .stitched .chunky { min-width: 78px; height: 88px; }
 .stitched .chunky .ui-icon { width: 54px; height: 54px; }
+.region-number.now { fill: #4b2f92; font-weight: 700; }
+.mini-sign { left: 18px; width: 180px; height: 164px; border: 7px solid #fff; border-radius: 34px; overflow: hidden; box-shadow: 0 5px 10px rgb(20 90 100 / 0.28); }
+.mini-sign.teal { background: #3fbab3; }
+.mini-sign.lilac { background: #a982da; }
+.mini-sign img { position: absolute; left: -14px; top: -16px; height: 182px; max-width: none; clip-path: inset(9px 382px 9px 9px); }
+.mini-sign.lilac img { clip-path: inset(9px 399px 9px 9px); }
+.mini-sign:active { transform: scale(0.95); }
+.wide .palette { width: 356px; }
+.wide .palette.tall { top: 22px; height: 820px; }
+.wide .pots { gap: 14px 8px; }
+.wide .pot { width: 94px; height: 94px; border-width: 5px; font-size: 38px; }
+.wide .pot .ui-icon { width: 50px; height: 50px; }
+.stage-screen:not(.wide) .mini-sign { height: 144px; }
+.stage-screen:not(.wide) .mini-sign img { top: -20px; }
+.wide .stitched .chunky { min-width: 112px; height: 104px; }
+.wide.house .chunky { min-width: 96px; min-height: 96px; }

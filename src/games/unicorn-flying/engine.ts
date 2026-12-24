@@ -1,4 +1,4 @@
-import { LIFT_SPEED, SKY_TOP, type UnicornLevelConfig, WORLD_HEIGHT } from "./levels";
+import { type Gift, LIFT_SPEED, SKY_TOP, type UnicornLevelConfig, WORLD_HEIGHT } from "./levels";
 import { solidParts, touches } from "./obstacles";
 
 export const BODY_RADIUS = 28;
@@ -13,10 +13,13 @@ export interface Flight {
   safeUntil: number;
   collected: Set<number>;
   bumps: number;
+  /** Everything the unicorn has put on so far. */
+  wearing: Set<Gift>;
+  opened: Set<number>;
   finished: boolean;
 }
-export type FlightEvent = "star" | "bump" | "finish";
-export const newFlight = (): Flight => ({ x: 0, y: 300, vx: 0, vy: 0, time: 0, safeUntil: 0, collected: new Set(), bumps: 0, finished: false });
+export type FlightEvent = "star" | "gift" | "bump" | "finish";
+export const newFlight = (): Flight => ({ x: 0, y: 300, vx: 0, vy: 0, time: 0, safeUntil: 0, collected: new Set(), bumps: 0, wearing: new Set(), opened: new Set(), finished: false });
 
 const towards = (v: number, to: number, step: number) => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
 
@@ -57,6 +60,13 @@ export function step(f: Flight, level: UnicornLevelConfig, lift: -1 | 0 | 1, dt:
     if (!f.collected.has(i) && Math.hypot(s.x - f.x, s.y - f.y) < BODY_RADIUS + 34) {
       f.collected.add(i);
       events.push("star");
+    }
+  });
+  level.gifts.forEach((g, i) => {
+    if (!f.opened.has(i) && Math.hypot(g.x - f.x, g.y - f.y) < BODY_RADIUS + 52) {
+      f.opened.add(i);
+      f.wearing.add(g.kind);
+      events.push("gift");
     }
   });
   if (f.x >= level.lengthPx) {

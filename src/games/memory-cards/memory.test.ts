@@ -4,10 +4,10 @@ import { cardArt, MEMORY_LEVELS, starsFor } from "./levels";
 import { dealCards } from "./shuffle";
 
 describe("memory levels", () => {
-  it("follows the spec table", () => {
+  it("grows from 6 to 80 cards, with no limit on mistakes after level 3", () => {
     expect(MEMORY_LEVELS.map((l) => [l.cardCount, l.columns, l.rows, l.allowedErrors])).toEqual([
-      [6, 3, 2, 6], [8, 4, 2, 7], [12, 4, 3, 8], [16, 4, 4, 9], [20, 5, 4, 10], [24, 6, 4, 11],
-      [30, 6, 5, 12], [36, 6, 6, 13], [42, 7, 6, 14], [50, 10, 5, 15], [80, 10, 8, 30],
+      [6, 3, 2, 6], [8, 4, 2, 7], [12, 4, 3, 8], [16, 4, 4, null], [20, 5, 4, null], [24, 6, 4, null],
+      [30, 6, 5, null], [36, 6, 6, null], [42, 7, 6, null], [50, 10, 5, null], [80, 10, 8, null],
     ]);
     expect(MEMORY_LEVELS.filter((l) => l.isMega).map((l) => l.level)).toEqual([11]);
     expect(new Set(MEMORY_LEVELS.map((l) => l.theme)).size).toBe(11);
@@ -30,5 +30,6 @@ describe("dealing", () => {
   });
   it("always gives at least one star", () => {
     expect([starsFor(0, 6), starsFor(4, 6), starsFor(6, 6)]).toEqual([3, 2, 1]);
+    expect([starsFor(8, null, 8), starsFor(14, null, 8), starsFor(500, null, 8)]).toEqual([3, 2, 1]);
   });
 });

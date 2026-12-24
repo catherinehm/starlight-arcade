@@ -1,9 +1,12 @@
+.nails { background: radial-gradient(circle at 52% 42%, #d3fbf5, #9be9e2 45%, #6ed3d3); touch-action: none; }
+.nails .chunky { touch-action: manipulation; }
 .hand-view {
-  overflow: hidden;
+  left: 0;
+  top: 0;
+  height: 864px;
   touch-action: none;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
-  mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
 }
+.hand-pinch { position: absolute; inset: 0; }
 .hand-zoom {
   position: absolute;
   inset: 0;
@@ -15,10 +18,7 @@
 }
 .hand-zoom > svg {
   inset: 0;
-}
-.hand-zoom > img {
-  width: 1152px;
-  height: 864px;
+  overflow: visible;
 }
 .nail-glow {
   fill: none;
@@ -77,12 +77,26 @@
   stroke-width: 2.5;
   stroke-dasharray: 6 4;
 }
-.sticker-tools {
-  left: 306px;
-  top: 604px;
+.sticker-tools,
+.pattern-dots {
+  left: 50%;
+  bottom: 192px;
+  transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 34px;
+  background: rgb(255 255 255 / 0.72);
+  box-shadow: 0 4px 8px rgb(20 90 100 / 0.2);
 }
+.wide .sticker-tools,
+.wide .pattern-dots { bottom: 20px; }
+.wide .sticker-tools .chunky { width: 106px; height: 100px; }
+.wide .slot { width: 96px; height: 96px; }
+.pattern-dots .ui-icon { width: 56px; height: 56px; }
+.wide .bottles .swatch { height: 112px; }
+.wide .bottles svg { height: 104px; }
 .filing {
   pointer-events: none;
   animation: filing 0.8s ease-in-out both;
@@ -94,3 +108,6 @@
   50% { transform: translate(-22px, 4px); }
   100% { opacity: 0; transform: translate(20px, -10px); }
 }
+.pattern-dots .slot { box-shadow: 0 0 0 4px #a07fd6; }
+.see-all { left: 232px; top: 160px; width: 92px; height: 92px; }
+.wide .see-all { top: 24px; }

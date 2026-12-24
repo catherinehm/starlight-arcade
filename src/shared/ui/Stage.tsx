@@ -7,10 +7,19 @@ export interface StageSize {
   /** Width in design units: 1152 on a 4:3 screen, more on a wider one. */
   width: number;
   scale: number;
+  /** Phones and other long, low screens, where the picture and its buttons sit side by side. */
+  wide: boolean;
+  /** Sideways nudge in pixels that keeps the stage clear of a notch. */
+  nudge: number;
 }
+const WIDE = 1400;
 function measure(): StageSize {
-  const scale = Math.min(window.innerHeight / DESIGN_HEIGHT, window.innerWidth / DESIGN_WIDTH);
-  return { scale, width: window.innerWidth / scale };
+  const css = getComputedStyle(document.documentElement);
+  const inset = (side: string) => Number.parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
+  const [left, right] = [inset("left"), inset("right")];
+  const room = window.innerWidth - left - right;
+  const scale = Math.min(window.innerHeight / DESIGN_HEIGHT, room / DESIGN_WIDTH);
+  return { scale, width: room / scale, wide: room / scale >= WIDE, nudge: (left - right) / 2 };
 }
 export function useStageSize(): StageSize {
   const [size, setSize] = useState(measure);
@@ -26,10 +35,10 @@ export function useStageSize(): StageSize {
 export function Stage({ size, plate, backdrop, behind, centre, className = "", children }: { size: StageSize; plate?: string; backdrop?: string; behind?: ReactNode; centre?: boolean; className?: string; children: ReactNode }) {
   const inner = centre ? DESIGN_WIDTH : size.width;
   return (
-    <main className={`stage-screen ${centre ? "centred" : ""} ${className}`} style={backdrop ? { backgroundImage: `url(${designUrl(backdrop)})` } : undefined}>
-      {plate && centre && size.width > DESIGN_WIDTH + 1 && ["left", "right"].map((side) => <div key={side} className={`stage-side ${side}`} style={{ backgroundImage: `url(${designUrl(plate)})`, width: ((size.width - DESIGN_WIDTH) / 2) * size.scale + 1 }} />)}
+    <main className={`stage-screen ${centre ? "centred" : ""} ${size.wide ? "wide" : ""} ${className}`} style={backdrop ? { backgroundImage: `url(${designUrl(backdrop)})` } : undefined}>
+      {plate && centre && size.width > DESIGN_WIDTH + 1 && <div className="stage-around" style={{ backgroundImage: `url(${designUrl(plate)})` }} />}
       {behind}
-      <div className="stage" style={{ width: inner, height: DESIGN_HEIGHT, transform: `translate(-50%, -50%) scale(${size.scale})` }}>
+      <div className="stage" style={{ width: inner, height: DESIGN_HEIGHT, transform: `translate(-50%, -50%) translateX(${size.nudge}px) scale(${size.scale})` }}>
         {plate && <img className="stage-plate" src={designUrl(plate)} alt="" draggable={false} />}
         {children}
       </div>

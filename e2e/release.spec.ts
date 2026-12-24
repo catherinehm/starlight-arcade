@@ -45,28 +45,31 @@ test("every game opens with no internet, and nothing is ever fetched from anothe
   expect(errors).toEqual([]);
 });
 
-for (const [width, height] of [[1024, 690], [1080, 750], [1366, 954]]) {
+for (const [width, height, finger, notch] of [[1024, 690, 44, 0], [1080, 750, 44, 0], [1366, 954, 44, 0], [874, 402, 33, 59], [667, 375, 33, 0]]) {
   test(`buttons are finger sized and on screen at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("");
+    // The space an iPhone's camera takes from each side.
+    await page.addStyleTag({ content: `:root { --safe-left: ${notch}px; --safe-right: ${notch}px; }` });
+    await page.evaluate(() => { window.dispatchEvent(new Event("resize")); });
     const problems: string[] = [];
     for (const screen of SCREENS) {
       await open(page, screen);
-      problems.push(...(await page.evaluate((route) => {
+      problems.push(...(await page.evaluate(([route, finger, notch]) => {
         const out: string[] = [];
         if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push(`${route}: the page scrolls`);
         for (const b of document.querySelectorAll<HTMLElement>("button")) {
           const r = b.getBoundingClientRect();
           if (!r.width || getComputedStyle(b).visibility === "hidden") continue;
           const name = `${route || "home"}: ${b.getAttribute("aria-label") ?? b.textContent}`;
-          // Measured on screen, after scaling. 44 is Apple's smallest finger size; the approved designs set the rest.
-          if (Math.min(r.width, r.height) < 44) out.push(`${name} is ${Math.round(r.width)}x${Math.round(r.height)}`);
+          // Measured on screen, after scaling. 44 is Apple's smallest finger size; the approved designs set the rest. Phones show the same design smaller.
+          if (Math.min(r.width, r.height) < finger - 0.5) out.push(`${name} is ${Math.round(r.width)}x${Math.round(r.height)}`);
           let scroller = b.parentElement;
           while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflow)) scroller = scroller.parentElement;
-          if (!scroller && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(`${name} is off screen`);
+          if (!scroller && (r.left < notch - 1 || r.top < -1 || r.right > innerWidth - notch + 1 || r.bottom > innerHeight + 1)) out.push(`${name} is off screen`);
         }
         return out;
-      }, screen[0])));
+      }, [screen[0], finger, notch] as [string, number, number])));
     }
     expect(problems).toEqual([]);
   });

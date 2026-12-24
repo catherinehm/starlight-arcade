@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advance, type Flight, newFlight, starsFor, step } from "./engine";
-import { UNICORN_LEVELS, type UnicornLevelConfig } from "./levels";
+import { GIFTS, UNICORN_LEVELS, type UnicornLevelConfig } from "./levels";
 
 function fly(level: UnicornLevelConfig, pilot: (f: Flight) => -1 | 0 | 1) {
   const f = newFlight();
@@ -33,6 +33,21 @@ describe("levels", () => {
     expect(f.finished).toBe(true);
     expect(f.bumps).toBeLessThanOrEqual(1);
     expect(starsFor(f.collected.size, level.starCount)).toBe(3);
+    // Every present is on the way, so a careful pilot ends up wearing them all.
+    expect([...f.wearing].sort()).toEqual([...GIFTS].sort());
+  });
+  it.each(UNICORN_LEVELS)("level $level swoops up and down plenty", (level) => {
+    const ys = level.stars.map((s) => s.y);
+    let turns = 0;
+    let [low, high, way] = [ys[0], ys[0], 0];
+    for (const y of ys) {
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+      if (way >= 0 && y < high - 80) [way, low, high, turns] = [-1, y, y, turns + 1];
+      else if (way <= 0 && y > low + 80) [way, low, high, turns] = [1, y, y, turns + 1];
+    }
+    expect(turns).toBeGreaterThanOrEqual(6 + level.level * 2);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(260);
   });
   it.each(UNICORN_LEVELS)("level $level always reaches the end, however it is flown", (level) => {
     for (const lift of [0, 1, -1] as const) {
