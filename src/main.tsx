@@ -16,6 +16,8 @@ requestPersistence();
 // iPad Safari ignores user-scalable=no, so stop page pinch-zoom here. Games handle their own.
 document.addEventListener("gesturestart", (event) => event.preventDefault());
 document.addEventListener("contextmenu", (event) => event.preventDefault());
+// A page left open across an update may ask for a file that has been replaced: fetch the new version.
+window.addEventListener("vite:preloadError", () => location.reload());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
