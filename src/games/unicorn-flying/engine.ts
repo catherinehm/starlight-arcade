@@ -20,6 +20,16 @@ export const newFlight = (): Flight => ({ x: 0, y: 300, vx: 0, vy: 0, time: 0, s
 
 const towards = (v: number, to: number, step: number) => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
 
+/** Longest time one frame may cover. Longer pauses (a locked iPad, a hidden tab) never turn into a jump. */
+export const MAX_FRAME = 0.1;
+const MAX_STEP = 0.034;
+/** Moves on by a whole frame in small steps, so a slow iPad flies at the same speed and never skips through things. */
+export function advance(f: Flight, level: UnicornLevelConfig, lift: -1 | 0 | 1, seconds: number): FlightEvent[] {
+  const dt = Math.min(MAX_FRAME, Math.max(0, seconds));
+  const steps = Math.max(1, Math.ceil(dt / MAX_STEP - 1e-9));
+  return Array.from({ length: steps }, () => step(f, level, lift, dt / steps)).flat();
+}
+
 /** Moves the flight on by dt seconds. lift: 1 up, -1 down, 0 glide. */
 export function step(f: Flight, level: UnicornLevelConfig, lift: -1 | 0 | 1, dt: number): FlightEvent[] {
   if (f.finished) return [];

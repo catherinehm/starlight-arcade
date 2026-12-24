@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Flight, newFlight, starsFor, step } from "./engine";
+import { advance, type Flight, newFlight, starsFor, step } from "./engine";
 import { UNICORN_LEVELS, type UnicornLevelConfig } from "./levels";
 
 function fly(level: UnicornLevelConfig, pilot: (f: Flight) => -1 | 0 | 1) {
@@ -62,5 +62,22 @@ describe("flying", () => {
     for (let i = 0; i < 20; i++) step(f, level, 0, 1 / 60);
     expect(f.x).toBeLessThan(at);
     expect(f.finished).toBe(false);
+  });
+});
+
+describe("slow screens", () => {
+  it("fly as far and as high at 10 pictures a second as at 60", () => {
+    const fly = (fps: number) => {
+      const f = newFlight();
+      for (let i = 0; i < fps * 0.5; i++) advance(f, UNICORN_LEVELS[0], 1, 1 / fps);
+      return f;
+    };
+    expect(Math.abs(fly(10).x - fly(60).x)).toBeLessThan(6);
+    expect(Math.abs(fly(10).y - fly(60).y)).toBeLessThan(6);
+  });
+  it("a long pause never turns into a jump", () => {
+    const f = newFlight();
+    advance(f, UNICORN_LEVELS[0], 0, 60);
+    expect(f.x).toBeLessThan(20);
   });
 });

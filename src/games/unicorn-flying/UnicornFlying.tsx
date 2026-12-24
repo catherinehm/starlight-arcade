@@ -5,7 +5,7 @@ import type { GameProps } from "../../shared/types";
 import { UiIcon } from "../../shared/ui/Buttons";
 import { WinPanel } from "../../shared/ui/RoundEnd";
 import { PictureButton, Stage, useStageSize } from "../../shared/ui/Stage";
-import { type Flight, newFlight, starsFor, step } from "./engine";
+import { advance, type Flight, MAX_FRAME, newFlight, starsFor } from "./engine";
 import { UNICORN_LEVELS, WORLD_HEIGHT } from "./levels";
 import { type Puff, render } from "./render";
 import { loadSprites } from "./sprites";
@@ -50,11 +50,10 @@ export default function UnicornFlying({ levelId, goHome, exit, complete }: GameP
     void loadSprites(level.level, level.gapSize, Math.max(1, scale)).then((art) => {
       if (!live) return;
       const loop = (now: number) => {
-        // Long pauses (a locked iPad, a hidden tab) never turn into a jump.
-        const dt = Math.min(0.034, last ? (now - last) / 1000 : 0);
+        const dt = Math.min(MAX_FRAME, last ? (now - last) / 1000 : 0);
         last = now;
         const { up, down } = held.current;
-        for (const event of step(flight, level, up === down ? 0 : up ? 1 : -1, dt)) {
+        for (const event of advance(flight, level, up === down ? 0 : up ? 1 : -1, dt)) {
           if (event === "star") {
             playSfx("found");
             burst(6);
