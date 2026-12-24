@@ -1,0 +1,78 @@
+.flying {
+  touch-action: none;
+}
+.flying canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.distance {
+  --done: 0;
+  flex: 1;
+  position: relative;
+  height: 40px;
+  margin: 0 100px 0 24px;
+  background: var(--cream);
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+}
+.distance-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blush), var(--star), var(--teal));
+  clip-path: inset(0 calc(100% - var(--done) * 100%) 0 0 round 999px);
+}
+.distance-me {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--done) * 100%);
+  width: 58px;
+  transform: translate(-50%, -54%);
+}
+.distance-friends {
+  position: absolute;
+  left: calc(100% - 8px);
+  top: 50%;
+  display: flex;
+  transform: translateY(-54%);
+}
+.distance-friends svg {
+  width: 48px;
+  margin-right: -14px;
+}
+.star-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 112px;
+  padding: 6px 16px 6px 8px;
+  background: var(--cream);
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  font-size: 30px;
+}
+.fly-button {
+  position: absolute !important;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: 148px;
+  height: 148px;
+  display: grid;
+  place-items: center;
+  border: 6px solid var(--ink);
+  border-radius: 50%;
+  background: rgb(255 214 107 / 0.88);
+  box-shadow: 0 9px 0 rgb(62 74 107 / 0.35);
+  touch-action: none;
+}
+.fly-button.up { left: 24px; }
+.fly-button.down { right: 24px; background: rgb(143 227 220 / 0.9); }
+.fly-button:active {
+  transform: translateY(6px);
+  box-shadow: 0 3px 0 rgb(62 74 107 / 0.35);
+}
+.fly-button .ui-icon {
+  width: 92px;
+  height: 92px;
+}
