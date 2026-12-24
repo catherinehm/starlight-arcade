@@ -29,7 +29,15 @@ export const GAMES: GameDef[] = [
       };
     },
   },
-  { id: "unicorn-flying", title: "Unicorn Flying", colour: "#9FD3F2", tileArt: TILE_ART["unicorn-flying"] },
+  { id: "unicorn-flying", title: "Unicorn Flying", colour: "#9FD3F2", tileArt: TILE_ART["unicorn-flying"],
+    component: lazy(() => import("../games/unicorn-flying/UnicornFlying")),
+    landing: async () => {
+      const { UNICORN_LEVELS } = await import("../games/unicorn-flying/levels");
+      const { pegasus } = await import("../shared/art/pegasus");
+      const looks = [{}, { mane: "#F07FA8", mane2: "#FFD66B", wing: "#8FE3DC" }, { mane: "#5FC9C3", mane2: "#F6B8CC", wing: "#FFD66B" }];
+      return { sequential: true, levels: UNICORN_LEVELS.map((l, i) => ({ id: String(l.level), label: `Level ${l.level}, ${l.theme}`, art: group("translate(-2 8) scale(.52)", pegasus(looks[i])) })) };
+    },
+  },
   { id: "maths", title: "Maths", colour: "#C3B6EE", tileArt: TILE_ART.maths, component: lazy(() => import("../games/maths/MathsGame")) },
   { id: "find-game", title: "Find Game", colour: "#8FE3DC", tileArt: TILE_ART["find-game"] },
 ];
