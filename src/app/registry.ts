@@ -1,9 +1,16 @@
+import { lazy } from "react";
 import type { GameDef } from "../shared/types";
 import { TILE_ART } from "./tileArt";
 
 /** The seven mini games, in Home Screen order: four on top, three below. */
 export const GAMES: GameDef[] = [
-  { id: "memory-cards", title: "Memory Cards", colour: "#9FD3F2", tileArt: TILE_ART["memory-cards"] },
+  { id: "memory-cards", title: "Memory Cards", colour: "#9FD3F2", tileArt: TILE_ART["memory-cards"],
+    component: lazy(() => import("../games/memory-cards/MemoryCards")),
+    landing: async () => {
+      const { MEMORY_LEVELS, cardArt } = await import("../games/memory-cards/levels");
+      return { sequential: true, levels: MEMORY_LEVELS.map((l) => ({ id: String(l.level), label: `Level ${l.level}, ${l.theme}`, art: cardArt(l.cardSet[0]).image })) };
+    },
+  },
   { id: "nail-salon", title: "Nail Salon", colour: "#C3B6EE", tileArt: TILE_ART["nail-salon"] },
   { id: "hair-makeup", title: "Hair & Makeup", colour: "#FBE3B0", tileArt: TILE_ART["hair-makeup"] },
   { id: "paint-by-numbers", title: "Paint by Numbers", colour: "#A9E8C5", tileArt: TILE_ART["paint-by-numbers"] },

@@ -36,8 +36,6 @@ export interface StickerPlacement {
 export interface GameProps {
   /** Level, scene or picture id. Undefined for games without a landing page. */
   levelId?: string;
-  /** Changes on every replay so games can reshuffle. */
-  playKey: number;
   goHome: () => void;
   /** Leave to the landing page (or Home when the game has none). */
   exit: () => void;
