@@ -11,7 +11,7 @@ export const GAMES: GameDef[] = [
       return { sequential: true, levels: MEMORY_LEVELS.map((l) => ({ id: String(l.level), label: `Level ${l.level}, ${l.theme}`, art: cardArt(l.cardSet[0]).image })) };
     },
   },
-  { id: "nail-salon", title: "Nail Salon", colour: "#C3B6EE", tileArt: TILE_ART["nail-salon"] },
+  { id: "nail-salon", title: "Nail Salon", colour: "#C3B6EE", tileArt: TILE_ART["nail-salon"], component: lazy(() => import("../games/nail-salon/NailSalon")) },
   { id: "hair-makeup", title: "Hair & Makeup", colour: "#FBE3B0", tileArt: TILE_ART["hair-makeup"] },
   { id: "paint-by-numbers", title: "Paint by Numbers", colour: "#A9E8C5", tileArt: TILE_ART["paint-by-numbers"] },
   { id: "unicorn-flying", title: "Unicorn Flying", colour: "#9FD3F2", tileArt: TILE_ART["unicorn-flying"] },

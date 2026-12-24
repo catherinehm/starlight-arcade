@@ -1,0 +1,86 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const nailArt = (page: Page) => page.locator(".nail-art").evaluateAll((all) => all.map((n) => n.innerHTML));
+const open = async (page: Page) => {
+  await page.goto("");
+  await page.getByRole("button", { name: "Nail Salon" }).tap();
+  await expect(page.getByTestId("hand")).toBeVisible();
+};
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+test("colour, pattern and sticker change only the selected nail; undo and erase work", async ({ page }) => {
+  await open(page);
+  const plain = await nailArt(page);
+  await page.locator('[data-nail="1"]').tap();
+  await button(page, "ruby red").tap();
+  const red = await nailArt(page);
+  expect(red.map((n, i) => n !== plain[i])).toEqual([false, true, false, false, false]);
+
+  await button(page, "Patterns").tap();
+  await button(page, "hearts").tap();
+  await button(page, "neon cyan").tap();
+  const hearts = await nailArt(page);
+  expect(hearts[1]).toContain("#19F0FF");
+  expect(hearts.filter((n, i) => n !== red[i])).toHaveLength(1);
+
+  await button(page, "Stickers").tap();
+  await page.getByLabel("Stickers drawer").getByRole("button", { name: "unicorn", exact: true }).tap();
+  await expect(page.locator('[data-nail="1"] [data-sticker="unicorn"]')).toHaveCount(1);
+  await expect(page.locator("[data-sticker]")).toHaveCount(1);
+
+  await button(page, "Undo").tap();
+  await expect(page.locator("[data-sticker]")).toHaveCount(0);
+  await button(page, "Undo").tap();
+  expect((await nailArt(page))[1]).not.toContain("#19F0FF");
+  await button(page, "Erase").tap();
+  expect(await nailArt(page)).toEqual(plain);
+});
+
+test("only one drawer is open, each scrolls and holds the full library", async ({ page }) => {
+  await open(page);
+  for (const [tool, item, min] of [["Colours", ".swatch", 30], ["Patterns", ".option", 16], ["Stickers", ".option", 30], ["Shapes", ".option", 5]] as const) {
+    if (tool !== "Colours") await button(page, tool).tap();
+    await expect(page.locator(".drawer")).toHaveCount(1);
+    await expect(page.locator(".drawer")).toHaveAttribute("aria-label", `${tool} drawer`);
+    expect(await page.locator(`.drawer ${item}`).count()).toBeGreaterThanOrEqual(min);
+    if (min > 5) expect(await page.locator(".drawer-scroll").evaluate((d) => d.scrollHeight > d.clientHeight)).toBe(true);
+  }
+});
+
+test("a sticker can be dragged, resized and removed", async ({ page }) => {
+  await open(page);
+  await button(page, "Stickers").tap();
+  await button(page, "star").tap();
+  await page.waitForTimeout(500);
+  const sticker = page.locator("[data-sticker=star]");
+  const from = (await sticker.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 5, from.y + from.height / 2 - 70, { steps: 5 });
+  await page.mouse.up();
+  const moved = (await sticker.boundingBox())!;
+  expect(from.y - moved.y).toBeGreaterThan(50);
+  await button(page, "Bigger sticker").tap();
+  expect((await sticker.boundingBox())!.width).toBeGreaterThan(moved.width);
+  await button(page, "Remove sticker").tap();
+  await expect(sticker).toHaveCount(0);
+});
+
+test("the catwalk saves to the Shop Shelf, which survives reopening and can be edited", async ({ page }) => {
+  await open(page);
+  await button(page, "emerald").tap();
+  await button(page, "Catwalk").tap();
+  await expect(page.getByRole("dialog", { name: "Catwalk" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nail design 1" })).toBeVisible({ timeout: 9000 });
+  await page.reload();
+  await button(page, "Shelf").tap();
+  await page.getByRole("button", { name: "Nail design 1" }).tap();
+  await button(page, "Edit").tap();
+  expect((await nailArt(page))[2]).toContain("#0F9D63");
+  await button(page, "Shelf").tap();
+  await button(page, "New").tap();
+  expect((await nailArt(page))[2]).not.toContain("#0F9D63");
+  await button(page, "Catwalk").tap();
+  await button(page, "Skip").tap();
+  await expect(page.getByRole("button", { name: "Nail design 2" })).toBeVisible();
+});

@@ -1,0 +1,72 @@
+.hand-zoom {
+  transition: transform 0.35s ease-out;
+}
+.nail-picker {
+  display: flex;
+  gap: 8px;
+  margin-left: 8px;
+}
+.nail-chip {
+  width: 66px;
+  height: 72px;
+  padding: 3px;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  background: rgb(255 248 238 / 0.8);
+}
+.nail-chip svg {
+  width: 100%;
+  height: 100%;
+}
+.nail-chip[aria-pressed="true"] {
+  background: var(--star);
+}
+.nail-glow {
+  fill: none;
+  stroke: var(--star);
+  stroke-width: 20;
+  stroke-linejoin: round;
+  animation: glow 1.4s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from { stroke-width: 14; }
+}
+.options.tall .option {
+  aspect-ratio: 0.72;
+}
+.options.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+.slot {
+  width: 64px;
+  height: 64px;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+}
+.slot[aria-pressed="true"] {
+  outline: 5px solid var(--purple);
+}
+.sticker {
+  pointer-events: none;
+}
+.sticker.live {
+  pointer-events: all;
+  cursor: grab;
+}
+.sticker-ring {
+  fill: rgb(255 255 255 / 0.35);
+  stroke: var(--purple);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+}
+.filing {
+  pointer-events: none;
+  animation: filing 0.8s ease-in-out both;
+}
+@keyframes filing {
+  0% { opacity: 0; transform: translate(-26px, 6px); }
+  15%, 85% { opacity: 1; }
+  30%, 70% { transform: translate(20px, -6px); }
+  50% { transform: translate(-22px, 4px); }
+  100% { opacity: 0; transform: translate(20px, -10px); }
+}
